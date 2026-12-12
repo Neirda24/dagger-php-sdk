@@ -15,7 +15,9 @@ Local changes to the vendored files:
   `src/Codegen/Introspection/NewCodegenVisitor.php` and `src/Command/CodegenCommand.php`
   partition the schema by `@sourceMap(module:)`. Without `--client`, it generates what
   no module contributes. `--client <module>` generates what the module contributes into
-  `generated/Clients/<Name>/`, in namespace `Dagger\Clients\<Name>`.
+  `generated/Clients/<Name>/`, in namespace `Dagger\Clients\<Name>`, and refuses a
+  module that adds fields to a type other than `Query`, or a type whose class name
+  PHP reserves.
 - `src/Client/AbstractClient.php` gains `serve(address, pin)`, which sends
   `serveModule` once per address and pin in a session, and again after a failure. `src/Codegen/Introspection/NewCodegenVisitor.php`, `src/Codegen/Codegen.php`
   and `src/Command/CodegenCommand.php` generate a client's `Query` fields as static
@@ -23,22 +25,27 @@ Local changes to the vendored files:
   `--address` and `--pin` on the shared `Dagger::getClientInstance()`.
 - `tests/Unit/Service/Serialisation/SerialiserTest.php` uses `Id`. `ContainerId`
   exists upstream only as a stale committed class, which a regenerated client lacks.
-- `src/ValueObject/DaggerFunction.php` accepts a check with a required
-  `Workspace`, which the engine supplies. It validates checks, generators and up
-  functions through one rule beside the agent's own, and builds constructors and
-  methods through one call. `src/Exception/RegistrationError/Invalid.php` has one
-  factory per kind of mistake instead of one per role, and
-  `tests/Unit/ValueObject/DaggerFunctionTest.php` runs the shared rule over a
-  provider of roles.
+- `src/ValueObject/DaggerFunction.php` reads `#[Generate]`, `#[Up]` and `#[Agent]`
+  into `withGenerator`, `withUp` and `withAgent`, beside `withCheck`. It accepts a
+  check with a required `Workspace`, which the engine supplies. It validates checks,
+  generators and up functions through one rule beside the agent's own, and builds
+  constructors and methods through one call.
+  `src/Exception/RegistrationError/Invalid.php` has one factory per kind of mistake
+  instead of one per role, and `tests/Unit/ValueObject/DaggerFunctionTest.php` runs
+  the shared rule over a provider of roles and tests the agent's own.
 - `src/ValueObject/DaggerFunction.php` refuses a check that does not return void:
   the engine refuses one in a module whose engine version is from `v1.0.0-0`, as
   the version of every module this SDK generates is (dagger/dagger
   v1.0.0-beta.27, `validateObjectFunction`). Its test fixture,
   `tests/Unit/Fixture/DaggerObjectWithDaggerFunctions.php`, drops its check that
   returns a `Container`.
-- `src/functions.php` requires `src/dag.php` when the file is there, which
-  generation keeps only for a module with the global client, and disables the
-  PSR-1 side-effects sniff that this `require_once` beside a function trips.
+- `src/ValueObject/DaggerObject.php` gains `isInterface()` and
+  `src/ValueObject/Type.php` gains `isDaggerInterface()`, with which `src/Module/`
+  takes a module interface, a PHP interface with `#[DaggerObject]`, as an argument.
+- `src/functions.php` defines `core()` in place of `dag()`, which moves to
+  `src/dag.php` as a deprecated alias of `core()`. It requires `src/dag.php` when the
+  file is there, and disables the PSR-1 side-effects sniff that this `require_once`
+  beside a function trips.
 - `composer.json` autoloads the `DaggerModule` namespace of the test fixtures for
   development.
 - `src/ValueObject/DaggerFunction.php` reads `#[Cache]` into `cachePolicy` and
@@ -57,7 +64,9 @@ Local changes to the vendored files:
   `tests/Unit/ValueObject/DaggerFunctionTest.php` expects the check's new rule.
 - `src/Command/EntrypointCommand.php`, which no console registers, and its only
   helpers `src/Service/FindsSrcDirectory.php` and `src/Service/DecodesValue.php`
-  are removed with their tests: `bin/dagger-module` runs modules.
+  are removed with their tests: `bin/dagger-module` runs modules. The comments of
+  `tests/Unit/Fixture/EnumHolder.php` and
+  `tests/Unit/Service/Serialisation/EnumHandlerTest.php` name `ValueCodec` in its place.
 - `src/Attribute/Deprecated.php`, which this repository adds, deprecates an object,
   a field, a function, an argument or an enum case. `src/ValueObject/Argument.php`,
   `DaggerField.php`, `DaggerFunction.php`, `DaggerObject.php` and `DaggerEnumCase.php`
@@ -80,6 +89,11 @@ Files this repository adds, which have no counterpart in dagger/dagger:
 
 - `src/Module/`, `bin/dagger-module`, `tests/Unit/Module/`, `tests/Unit/Client/`,
   `tests/Unit/Codegen/CodegenTest.php`, `tests/Unit/Codegen/Fixture/` and this file.
+- `src/Attribute/Generate.php`, `src/Attribute/Up.php` and `src/Attribute/Agent.php`,
+  the role attributes beside upstream's `Check`, which
+  `src/Module/DangEntrypointRenderer.php` registers with `withGenerator`, `withUp`
+  and `withAgent`.
+- `src/dag.php`, the deprecated `dag()`.
 - `src/Attribute/Cache.php`, which `src/Module/DangEntrypointRenderer.php` registers
   with `withCachePolicy`.
 - `src/Attribute/Collection.php`, `Keys.php`, `Get.php` and `Delta.php`, which
@@ -90,7 +104,9 @@ Files this repository adds, which have no counterpart in dagger/dagger:
 `.gitignore` replaces the upstream one: it ignores `vendor/`, `generated/` and `.cache/`,
 not the upstream tree's tooling files.
 
-`phpcs.xml.dist` replaces the upstream `phpcs.xml`: it also checks `tests/Unit/Module/`.
+`phpcs.xml.dist` replaces the upstream `phpcs.xml`: it also checks `tests/Unit/Module/`,
+skips `generated/`, and exempts `src/Module/DangEntrypointRenderer.php` and its test
+from the line length.
 
 `phpstan.dist.neon` differs from the upstream file: it also analyses `tests/Unit/Module/`.
 The baseline holds the two errors that upstream records in `src/Client/`. Apart

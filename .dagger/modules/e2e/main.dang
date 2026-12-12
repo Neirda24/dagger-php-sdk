@@ -829,8 +829,8 @@ type E2e {
   The generated entrypoint, with the library this repository publishes, answers
   calls from a local and from a Git source: constructor, state, enums, nested
   and empty lists, IDs, omitted values, a default address, one function per
-  role, and an error that keeps its message. A module that excludes files does
-  not see them.
+  role, a function that is never cached, and an error that keeps its message. A
+  module that excludes files does not see them.
   """
   pub generatedEntrypointCallCheck(ws: Workspace!): Void @check {
     assertCalls(generatedEntrypoint(withLocalLibrary(ws)).directory("/" + entrypointModulePath))
@@ -1085,6 +1085,13 @@ type E2e {
     assertContains(call(local, ["generate", "-l"]), "self-generate", "the generator should be listed")
     assertContains(call(local, ["start", "-l"]), "self-up", "the up function should be listed")
     assertContains(call(local, ["agent", "-l"]), "self-agent", "the agent should be listed")
+    # Two calls in one exec: the check's own cache would answer a second exec.
+    let nonces = local
+      .withExec(["sh", "-c", "dagger -m . call nonce && echo && dagger -m . call nonce"], experimentalPrivilegedNesting: true)
+      .stdout
+      .split("\n")
+      .filter { line => line != "" }
+    assert(nonces.length == 2 and (nonces[0] ?? "") != (nonces[1] ?? ""), "a function that is never cached should run on every call: " + nonces.join(", "))
 
     let failure = local
       .withExec(["dagger", "-m", ".", "call", "fail"], experimentalPrivilegedNesting: true, expect: ReturnType.FAILURE)

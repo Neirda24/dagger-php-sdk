@@ -31,6 +31,7 @@ final readonly class DaggerFunction
         public bool $withUp = false,
         public bool $withAgent = false,
         public ?string $deprecated = null,
+        public ?string $cachePolicy = null,
     ) {
         if ($this->withCheck) {
             $this->validateRole('a check', 'Checks', 'void', 'void');
@@ -43,6 +44,9 @@ final readonly class DaggerFunction
         }
         if ($this->withAgent) {
             $this->validateAgent();
+        }
+        if ($this->cachePolicy !== null) {
+            $this->validateCachePolicy($this->cachePolicy);
         }
     }
 
@@ -92,6 +96,7 @@ final readonly class DaggerFunction
                 ->getAttributes(Attribute\Deprecated::class)) ?: null)
                 ?->newInstance()
                 ?->reason,
+            cachePolicy: (current($method->getAttributes(Attribute\Cache::class)) ?: null)?->newInstance()->policy,
         );
     }
 
@@ -174,5 +179,51 @@ final readonly class DaggerFunction
         if ($bases !== 1 || $llms !== 1) {
             throw Invalid::agentTakesOneBase($this->name);
         }
+    }
+
+    private function validateCachePolicy(string $policy): void
+    {
+        if ($policy === 'never' || $policy === 'session') {
+            return;
+        }
+
+        $seconds = self::durationSeconds($policy) ?? throw Invalid::cachePolicy(
+            $this->name,
+            $policy,
+            'A cache policy is never, session, or a duration such as 30s, 1h30m or 24h',
+        );
+        if ($seconds !== 0.0 && $seconds < 1) {
+            throw Invalid::cachePolicy(
+                $this->name,
+                $policy,
+                'A cache duration must be at least 1s, or 0 to never cache',
+            );
+        }
+    }
+
+    /** The seconds of a duration as Go's time.ParseDuration reads it, or null where it fails. */
+    private static function durationSeconds(string $duration): ?float
+    {
+        $units = [
+            'ns' => 1e-9, 'us' => 1e-6, 'µs' => 1e-6, 'μs' => 1e-6, 'ms' => 1e-3, 's' => 1, 'm' => 60, 'h' => 3600,
+        ];
+        $unit = implode('|', array_keys($units));
+        if (preg_match('/^[-+]?(0|((\d+\.?\d*|\.\d+)(' . $unit . '))+)$/D', $duration) !== 1) {
+            return null;
+        }
+
+        $parts = [];
+        preg_match_all('/([\d.]+)(' . $unit . ')/', $duration, $parts, PREG_SET_ORDER);
+        $seconds = 0.0;
+        foreach ($parts as [, $number, $name]) {
+            $seconds += (float) $number * $units[$name];
+        }
+
+        // Go counts a duration in int64 nanoseconds.
+        if ($seconds * 1e9 > PHP_INT_MAX) {
+            return null;
+        }
+
+        return $duration[0] === '-' ? -$seconds : $seconds;
     }
 }

@@ -106,6 +106,13 @@ class EntrypointApp
     }
 
     #[Attribute\DaggerFunction]
+    #[Attribute\Cache('never')]
+    public function nonce(): string
+    {
+        return uniqid();
+    }
+
+    #[Attribute\DaggerFunction]
     public function fail(): string
     {
         throw new RuntimeException('the fixture failed on purpose');

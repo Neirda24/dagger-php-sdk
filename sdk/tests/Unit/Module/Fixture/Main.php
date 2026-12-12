@@ -52,6 +52,15 @@ class Main
     }
 
     #[Attribute\DaggerFunction]
+    #[Attribute\Deprecated('Use greet instead.')]
+    public function hello(
+        #[Attribute\Deprecated]
+        ?string $name = null,
+    ): string {
+        return $this->greeting;
+    }
+
+    #[Attribute\DaggerFunction]
     public function firstMode(): ?Mode
     {
         return $this->modes[0] ?? null;

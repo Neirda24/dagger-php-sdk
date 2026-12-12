@@ -30,6 +30,7 @@ final readonly class DaggerFunction
         public bool $withGenerator = false,
         public bool $withUp = false,
         public bool $withAgent = false,
+        public ?string $deprecated = null,
     ) {
         if ($this->withCheck) {
             $this->validateRole('a check', 'Checks', 'void', 'void');
@@ -87,6 +88,10 @@ final readonly class DaggerFunction
             withGenerator: $method->getAttributes(Attribute\Generate::class) !== [],
             withUp: $method->getAttributes(Attribute\Up::class) !== [],
             withAgent: $method->getAttributes(Attribute\Agent::class) !== [],
+            deprecated: (current($method
+                ->getAttributes(Attribute\Deprecated::class)) ?: null)
+                ?->newInstance()
+                ?->reason,
         );
     }
 

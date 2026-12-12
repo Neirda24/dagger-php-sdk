@@ -140,6 +140,32 @@ public function review(LLM $base): LLM
 }
 ```
 
+## Deprecation
+
+`#[Deprecated]` marks an object, a field, a function, an argument or an enum case as
+deprecated, with an optional reason. The engine records it in the module's types, and
+marks the function, field, argument or enum value in its GraphQL schema. The CLI shows no
+warning, and a deprecated function or argument still answers calls.
+
+```php
+#[DaggerObject, Deprecated('Use Builder instead.')]
+class LegacyBuilder
+{
+    #[DaggerFunction, Deprecated]
+    public string $tag = 'latest';
+
+    #[DaggerFunction, Deprecated('Use build instead.')]
+    public function make(#[Deprecated('Unused.')] ?string $target = null): Container
+    {
+        return core()->container()->from('alpine:' . $this->tag);
+    }
+}
+```
+
+Generation refuses a deprecated argument that is required: one without a default value,
+a nullable type or `#[DefaultPath]`. It refuses `#[Deprecated]` on an enum or an
+interface, which the engine cannot deprecate: deprecate their cases or functions instead.
+
 ## Generate SDK files
 
 For every recorded PHP module scope:

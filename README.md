@@ -187,6 +187,29 @@ Generation refuses `#[DefaultAddress]` on an argument that is not a `Container`,
 beside `#[DefaultPath]`: an argument has one default. A nullable `Container` that
 defaults to `null` may have a default address.
 
+## Cache policy
+
+The engine caches a function's result by default and keeps it until it prunes
+its cache. `#[Cache]` next to `#[DaggerFunction]` sets another policy, with the
+values of the other SDKs:
+
+| Attribute | The engine |
+| --- | --- |
+| `#[Cache('never')]` | runs the function on every call |
+| `#[Cache('session')]` | runs the function once per session |
+| `#[Cache('24h')]` | keeps the result for a duration in Go's syntax, such as `30s` or `1h30m`; `'0'` is `never` |
+
+Generation refuses any other value, and a duration under `1s`. A function of any
+role takes a policy:
+
+```php
+#[DaggerFunction, Check, Cache('never')]
+public function audit(): void
+{
+    core()->container()->from('alpine:3.24')->withExec(['date'])->sync();
+}
+```
+
 ## Generate SDK files
 
 For every recorded PHP module scope:
@@ -232,8 +255,9 @@ so it is reported once the other reasons are fixed. Each reason comes with its f
 - `toolchains`: run `dagger module migrate`, which records them as clients.
 - a `[[clients]]` table: remove the table and add each client with `dagger module
   client add`.
-- `disableDefaultFunctionCaching = true`: remove it. The generated entrypoint
-  caches every function by default, and no PHP attribute sets a cache policy.
+- `disableDefaultFunctionCaching = true`: remove it, and give `#[Cache('session')]`
+  to each function that must run again in every session. The generated entrypoint
+  caches every function by default; see [Cache policy](#cache-policy).
 - an `engineVersion` later than `v1.0.0-beta.32`: set it to `v1.0.0-beta.32` or
   lower.
 - a `source` other than the module directory: move the module; see

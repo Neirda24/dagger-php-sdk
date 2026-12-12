@@ -184,6 +184,27 @@ class Main
     }
 
     #[Attribute\DaggerFunction]
+    #[Attribute\Check]
+    #[Attribute\Cache('never')]
+    public function audit(): void
+    {
+    }
+
+    #[Attribute\DaggerFunction]
+    #[Attribute\Cache('session')]
+    public function token(): string
+    {
+        return 'token';
+    }
+
+    #[Attribute\DaggerFunction]
+    #[Attribute\Cache('24h')]
+    public function daily(): string
+    {
+        return 'daily';
+    }
+
+    #[Attribute\DaggerFunction]
     public function fail(): string
     {
         throw new RuntimeException('the function failed');

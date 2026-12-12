@@ -64,4 +64,12 @@ final class Invalid extends \RuntimeException implements RegistrationError
             Deprecate $instead instead.
             TEXT);
     }
+
+    public static function cachePolicy(string $methodName, string $policy, string $rule): self
+    {
+        return new self(<<<TEXT
+            '$methodName' cannot have the cache policy '$policy'.
+            $rule.
+            TEXT);
+    }
 }

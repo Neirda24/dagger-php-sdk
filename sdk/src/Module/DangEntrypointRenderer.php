@@ -173,6 +173,16 @@ final readonly class DangEntrypointRenderer
             $lines[] = '  .withDeprecated(reason: ' . self::quote($function->deprecated) . ')';
         }
 
+        $policy = match ($function->cachePolicy) {
+            null => null,
+            'never' => 'FunctionCachePolicy.NEVER',
+            'session' => 'FunctionCachePolicy.PER_SESSION',
+            default => 'FunctionCachePolicy.DEFAULT, timeToLive: ' . self::quote($function->cachePolicy),
+        };
+        if ($policy !== null) {
+            $lines[] = "  .withCachePolicy($policy)";
+        }
+
         // Each role's property is named after the Dang call that registers it.
         foreach (['withCheck', 'withGenerator', 'withUp', 'withAgent'] as $role) {
             if ($function->$role) {

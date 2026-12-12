@@ -41,6 +41,11 @@ Local changes to the vendored files:
   PSR-1 side-effects sniff that this `require_once` beside a function trips.
 - `composer.json` autoloads the `DaggerModule` namespace of the test fixtures for
   development.
+- `src/ValueObject/DaggerFunction.php` reads `#[Cache]` into `cachePolicy` and
+  refuses a policy the engine refuses: neither `never`, `session` nor a duration
+  that Go's `time.ParseDuration` reads, or a duration under `1s` other than `0`.
+  `src/Exception/RegistrationError/Invalid.php` reports it with `cachePolicy()`, and
+  `tests/Unit/ValueObject/DaggerFunctionTest.php` tests both.
 - `src/Command/EntrypointCommand.php`, which no console registers, and its only
   helpers `src/Service/FindsSrcDirectory.php` and `src/Service/DecodesValue.php`
   are removed with their tests: `bin/dagger-module` runs modules.
@@ -66,6 +71,8 @@ Files this repository adds, which have no counterpart in dagger/dagger:
 
 - `src/Module/`, `bin/dagger-module`, `tests/Unit/Module/`, `tests/Unit/Client/`,
   `tests/Unit/Codegen/CodegenTest.php`, `tests/Unit/Codegen/Fixture/` and this file.
+- `src/Attribute/Cache.php`, which `src/Module/DangEntrypointRenderer.php` registers
+  with `withCachePolicy`.
 
 `.gitignore` replaces the upstream one: it ignores `vendor/`, `generated/` and `.cache/`,
 not the upstream tree's tooling files.

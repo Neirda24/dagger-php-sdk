@@ -70,6 +70,9 @@ class DangEntrypointRendererTest extends TestCase
         yield 'generator' => ["function(\"generate\", typeDef.withObject(\"Changeset\"))\n            .withGenerator"];
         yield 'up' => ["function(\"serve\", typeDef.withObject(\"Service\"))\n            .withUp"];
         yield 'agent' => ["function(\"assist\", typeDef.withObject(\"LLM\"))\n            .withAgent"];
+        yield 'cache never, on a check' => ["function(\"audit\", typeDef.withKind(TypeDefKind.VOID_KIND))\n            .withCachePolicy(FunctionCachePolicy.NEVER)\n            .withCheck"];
+        yield 'cache session' => ["function(\"token\", typeDef.withKind(TypeDefKind.STRING_KIND))\n            .withCachePolicy(FunctionCachePolicy.PER_SESSION)"];
+        yield 'cache duration' => ["function(\"daily\", typeDef.withKind(TypeDefKind.STRING_KIND))\n            .withCachePolicy(FunctionCachePolicy.DEFAULT, timeToLive: \"24h\")"];
         yield 'required argument' => ['.withArg("mode", typeDef.withEnum("Mode"))'];
         yield 'nullable argument has no default' => ['.withArg("value", typeDef.withOptional(true).withKind(TypeDefKind.STRING_KIND))'];
         yield 'string default' => ['.withArg("value", typeDef.withOptional(true).withKind(TypeDefKind.STRING_KIND), defaultValue: ("\"fallback\"" :: Dagger.JSON!))'];

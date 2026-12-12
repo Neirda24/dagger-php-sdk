@@ -192,14 +192,15 @@ final readonly class DangEntrypointRenderer
         $line = '.withArg(' . self::quote($argument->name) . ', ' . self::type($argument->type)
             . self::option('description', $argument->description);
 
-        // An optional type already reads as a null default, and the engine does
-        // not apply a default path to an argument that has a default value.
+        // An optional type already reads as a null default, and the engine does not
+        // apply a default path or address to an argument that has a default value.
         $default = $argument->default === null ? 'null' : (string) $argument->default;
         if ($default !== 'null') {
             $line .= ', defaultValue: (' . self::quote($default) . ' :: Dagger.JSON!)';
         }
 
         $line .= self::option('defaultPath', $argument->defaultPath);
+        $line .= self::option('defaultAddress', $argument->defaultAddress);
 
         if ($argument->ignore !== null) {
             $line .= ', ignore: [' . implode(', ', array_map(self::quote(...), $argument->ignore)) . ']';

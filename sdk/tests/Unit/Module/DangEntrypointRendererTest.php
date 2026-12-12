@@ -78,6 +78,8 @@ class DangEntrypointRendererTest extends TestCase
         yield 'empty list default' => ['.withArg("modes", typeDef.withListOf(typeDef.withEnum("Mode")), defaultValue: ("[]" :: Dagger.JSON!))'];
         yield 'nested list' => ['.withArg("rows", typeDef.withListOf(typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND))))'];
         yield 'path and ignore' => ['.withArg("directory", typeDef.withObject("Directory"), defaultPath: "./src", ignore: ["vendor", "**/*.log"])'];
+        yield 'default address' => ['.withArg("base", typeDef.withObject("Container"), defaultAddress: "alpine:3.20")'];
+        yield 'nullable argument with a default address' => ['.withArg("base", typeDef.withOptional(true).withObject("Container"), defaultAddress: "alpine:3.20")'];
         yield 'scalar' => ['.withArg("platform", typeDef.withScalar("Platform"))'];
         yield 'scalar named differently in the schema' => ['.withArg("json", typeDef.withScalar("JSON"))'];
         yield 'idable object' => ['.withArg("base", typeDef.withObject("Container"))'];

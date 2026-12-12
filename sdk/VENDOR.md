@@ -54,6 +54,13 @@ Local changes to the vendored files:
   `DaggerFunctionTest.php`, `DaggerObjectTest.php` and `DaggerEnumTest.php` test them,
   with the fixtures `tests/Unit/Unsupported/DeprecatedEnum.php` and
   `DeprecatedInterface.php`, which this repository adds.
+- `src/Attribute/DefaultAddress.php`, which upstream lacks, gives a `Container`
+  argument the image address the engine loads it from when the caller omits it.
+  `src/ValueObject/Argument.php` counts it as a default and refuses it on another
+  type or beside `DefaultPath`, through two factories added to
+  `src/Exception/RegistrationError/Invalid.php`.
+  `tests/Unit/ValueObject/ArgumentTest.php` and
+  `tests/Unit/Fixture/DaggerObjectWithDaggerFunctions.php` cover it.
 
 Files this repository adds, which have no counterpart in dagger/dagger:
 

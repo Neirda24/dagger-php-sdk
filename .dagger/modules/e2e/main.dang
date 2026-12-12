@@ -11,6 +11,8 @@ type E2e {
   let rootingModulePath: String! = fixtureRoot + "/rooting/app"
   let entrypointModulePath: String! = fixtureRoot + "/entrypoint/app"
   let entrypointName: String! = "entrypoint-app"
+  let collectionsModulePath: String! = fixtureRoot + "/collections/app"
+  let collectionsName: String! = "collections-app"
   let outsideModulePath: String! = fixtureRoot + "/outside/app"
   let clientTargetPath: String! = fixtureRoot + "/client-target/app"
   let clientMakerPath: String! = fixtureRoot + "/client-target/maker"
@@ -826,14 +828,33 @@ type E2e {
   }
 
   """
+  The collections fixture with dagger/dagger from lib/, as withLocalLibrary
+  makes the entrypoint fixture. The target release's library refuses its check
+  that requires a collection, so the fixture stays apart from the entrypoint
+  fixture, which other checks generate with that library.
+  """
+  let generatedCollections(ws: Workspace!): Directory! {
+    let version = target.trimPrefix("v")
+    let library = phpSdk.libraries.dist(version, phpSdk.mod(ws, path: collectionsModulePath, findUp: false).clientSchema).directory("dagger")
+    let composer = collectionsModulePath + "/composer.json"
+    let repository = "{\"type\": \"path\", \"url\": \"./lib\", \"options\": {\"versions\": {\"dagger/dagger\": \"" + version + "\"}}}"
+    let local = ws
+      .withDirectory("/" + collectionsModulePath + "/lib", library)
+      .withNewFile("/" + composer, contentsOf(ws, composer).replace("\"repositories\": [", "\"repositories\": [\n    " + repository + ","))
+    generatedEntrypoint(local, path: collectionsModulePath, name: collectionsName).directory("/" + collectionsModulePath)
+  }
+
+  """
   The generated entrypoint, with the library this repository publishes, answers
   calls from a local and from a Git source: constructor, state, enums, nested
   and empty lists, IDs, omitted values, a default address, one function per
-  role, a function that is never cached, and an error that keeps its message. A
-  module that excludes files does not see them.
+  role, a function that is never cached, and an error that keeps its message. It
+  serves collections keyed by strings and by enum values. A module that excludes
+  files does not see them.
   """
   pub generatedEntrypointCallCheck(ws: Workspace!): Void @check {
     assertCalls(generatedEntrypoint(withLocalLibrary(ws)).directory("/" + entrypointModulePath))
+    assertCollections(generatedCollections(ws))
 
     let manifest = entrypointModulePath + "/dagger-module.toml"
     let excluding = ws
@@ -1105,6 +1126,57 @@ type E2e {
       .withExec(["sh", "-c", "dagger -m \"" + ref + "\" call greet"], experimentalPrivilegedNesting: true)
       .stdout
     assertContains(remote, "hello world", "a module from a Git source should answer")
+    null
+  }
+
+  let inWorkspace(ctr: Container!, args: [String!]!): String! {
+    ctr.withExec(["dagger"] + args, experimentalPrivilegedNesting: true).stdout
+  }
+
+  """
+  Collections keyed by strings and by enum values. The collection filters of
+  dagger check and dagger list need the module in a workspace. The suite's
+  check fails on purpose, with the keys of the collection it gets.
+  """
+  let assertCollections(module: Directory!): Void {
+    let local = callClient
+      .withDirectory("/work/app", module)
+      .withWorkdir("/work/app")
+      .withExec(["git", "init", "--quiet"])
+    let ws = local.withNewFile("dagger.toml", "[modules.collections-app]\nsource = \".\"\n")
+
+    let listed = inWorkspace(ws, ["check", "-l", "-a"])
+    assertContains(listed, "COLLECTIONS-APP-GRADE  COLLECTIONS-APP-SUITE  NAME", "each collection should be a column of the checks")
+    assertContains(listed, "dag+check://?collections-app-suite=a", "the check of each suite should be listed")
+    assertContains(listed, "dag+check://?collections-app-suite=b", "the check of each suite should be listed")
+    assertContains(listed, "dag+check://?collections-app-grade=LOW", "the check of each grade should be listed under its enum value")
+    assertContains(listed, "dag+check://?collections-app-grade=HIGH", "the check of each grade should be listed under its enum value")
+
+    let selected = ws
+      .withExec(["sh", "-c", "NO_COLOR=1 dagger check --collections-app-suite=a --progress=plain 2>&1"], experimentalPrivilegedNesting: true, expect: ReturnType.FAILURE)
+      .stdout
+    assertContains(selected, "suite=a keys=[a] removed=[b]", "the selected suite's check should get the collection of the selected suites")
+    assertNotContains(selected, "suite=b", "the check of a suite left out should not run")
+    let graded = ws
+      .withExec(["sh", "-c", "NO_COLOR=1 dagger check --collections-app-grade=LOW --progress=plain 2>&1"], experimentalPrivilegedNesting: true)
+      .stdout
+    assertContains(graded, "check=graded&collections-app-grade=LOW", "the check of the selected grade should run")
+    assertNotContains(graded, "collections-app-grade=HIGH", "the check of a grade left out should not run")
+
+    assertContains(inWorkspace(ws, ["list", "collections-app-suites", "-a"]), "dag+collections-app-suite://?collections-app-suite=b", "each suite should be listed")
+    assertContains(inWorkspace(ws, ["list", "collections-app-grades", "-a"]), "dag+collections-app-grade://?collections-app-grade=HIGH", "each grade should be listed")
+
+    let suite = call(local, ["call", "--collections-app-suite=a", "name"])
+    assert(suite.trimSpace == "a", "a call should reach the selected suite: " + suite)
+    let grade = call(local, ["call", "--collections-app-grade=LOW", "level"])
+    assert(grade.trimSpace == "Low", "a call should reach the grade of the selected enum value: " + grade)
+    let names = call(local, ["call", "suites", "keys"])
+    assert(names.trimSpace == "a\nb", "the keys should be the suites' names: " + names)
+    let levels = call(local, ["call", "grades", "keys"])
+    assert(levels.trimSpace == "LOW\nHIGH", "enum keys should be enum values: " + levels)
+    # A copy of the receiver keeps the collection it derives from, so the engine reports b as removed.
+    let removed = call(local, ["call", "suites", "without", "--name", "b", "removed"])
+    assert(removed.trimSpace == "b", "a copy of a collection should derive from the receiver: " + removed)
     null
   }
 

@@ -100,7 +100,7 @@ optional when it has a default value, a nullable type, `#[DefaultPath]` or
 
 | Attribute | Command | Return type | Required arguments | Engine API since |
 | --- | --- | --- | --- | --- |
-| `#[Check]` | `dagger check` | `void` | `Workspace` only | [`v0.19.7`](https://github.com/dagger/dagger/blob/v0.19.7/core/schema/module.go) |
+| `#[Check]` | `dagger check` | `void` | `Workspace`, or a [collection](#collections) | [`v0.19.7`](https://github.com/dagger/dagger/blob/v0.19.7/core/schema/module.go) |
 | `#[Generate]` | `dagger generate` | non-null `Changeset` | `Workspace` only | [`v0.19.11`](https://github.com/dagger/dagger/blob/v0.19.11/core/schema/module.go) |
 | `#[Up]` | `dagger start`, alias `dagger up` | non-null `Service` | `Workspace` only | [`v0.20.4`](https://github.com/dagger/dagger/blob/v0.20.4/core/schema/module.go) |
 | `#[Agent]` | `dagger agent` | non-null `LLM` | exactly one required `LLM`; any other required argument is `Workspace` or `Agent` | [`v1.0.0-beta.10`](https://github.com/dagger/dagger/blob/v1.0.0-beta.10/core/schema/module.go) |
@@ -209,6 +209,84 @@ public function audit(): void
     core()->container()->from('alpine:3.24')->withExec(['date'])->sync();
 }
 ```
+
+## Collections
+
+A collection is an object that holds items, each under a unique key. The CLI
+turns it into a filter named after the item type: `dagger check -l -a` lists
+the checks of each item, and `dagger check --<module>-<item>=<key>` runs the
+checks of the items it selects. `dagger call` and `dagger list` take the same
+flag. `dagger check` and `dagger list` read it for a module of the workspace's
+`dagger.toml`; with `-m`, select through a link instead, such as `dagger check
+'dag://?<module>-<item>=<key>'`.
+
+`#[Collection]` next to `#[DaggerObject]` marks the class. Its members take
+these attributes from `Dagger\Attribute`, each next to `#[DaggerFunction]`:
+
+| Attribute | Member | Default name |
+| --- | --- | --- |
+| `#[Keys]` | a property: a non-null array of non-null strings, ints, floats, bools, scalars or enum cases, with `#[ListOfType]` | `keys` |
+| `#[Get]` | a function that takes one non-null argument of the key type and returns a non-null object, the item | `get` |
+| `#[Delta]` | an optional property of type `Dagger\CollectionDelta`, which the engine fills with the keys added and removed since the collection it derives from | `delta` |
+
+A member with its default name needs no attribute. The keys and the get function
+are required. Every collection has the engine's `keys`, `list`, `get` and
+`subset`, so no other function takes one of these names. Generation refuses a
+collection that the engine would refuse.
+
+A check on the item type may require the collection: the engine passes the
+collection of the items the run selects.
+
+```php
+#[DaggerObject, Collection]
+final class Suites
+{
+    /** @var list<string> */
+    #[DaggerFunction, ListOfType('string')]
+    public array $keys = ['unit', 'functional'];
+
+    #[DaggerFunction]
+    public ?CollectionDelta $delta = null;
+
+    #[DaggerFunction]
+    public function get(string $name): Suite
+    {
+        return new Suite($name);
+    }
+}
+
+#[DaggerObject]
+final class Suite
+{
+    #[DaggerFunction]
+    public string $name;
+
+    public function __construct(string $name)
+    {
+        $this->name = $name;
+    }
+
+    #[DaggerFunction, Check]
+    public function test(Suites $suites): Container
+    {
+        // $suites->keys holds the selected suites, $suites->delta?->removedKeys() the others.
+        return core()->container()->from('php:8.4-cli')->withExec(['echo', $this->name]);
+    }
+}
+```
+
+A function of the main object that returns `Suites` and requires no argument
+exposes the collection, as `--<module>-suite`.
+
+The engine keeps the collection that a collection derives from in a field that
+the module does not see. The SDK gives it back for the object it decoded, and
+for an object of the same class that a function of the collection returns,
+such as a `clone` of `$this`. It cannot tell a `clone` from a `new` object of
+that class, which therefore derives from the receiver too.
+
+The engine may stop showing a collection's own functions to callers
+([dagger/dagger#15269](https://github.com/dagger/dagger/issues/15269)). Keep
+logic on the items and in their checks, which that change keeps.
 
 ## Generate SDK files
 

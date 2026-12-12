@@ -32,9 +32,10 @@ final readonly class DaggerFunction
         public bool $withAgent = false,
         public ?string $deprecated = null,
         public ?string $cachePolicy = null,
+        public bool $collectionGet = false,
     ) {
         if ($this->withCheck) {
-            $this->validateRole('a check', 'Checks', 'void', 'void');
+            $this->validateRole('a check', 'Checks', 'void', 'void', mayRequireCollection: true);
         }
         if ($this->withGenerator) {
             $this->validateRole('a generator', 'Generators', Changeset::class, 'a non-null Changeset');
@@ -97,6 +98,7 @@ final readonly class DaggerFunction
                 ?->newInstance()
                 ?->reason,
             cachePolicy: (current($method->getAttributes(Attribute\Cache::class)) ?: null)?->newInstance()->policy,
+            collectionGet: $method->getAttributes(Attribute\Get::class) !== [],
         );
     }
 
@@ -131,10 +133,15 @@ final readonly class DaggerFunction
         string $plural,
         string $returns,
         string $expected,
+        bool $mayRequireCollection = false,
     ): void {
+        $allowed = $mayRequireCollection ? 'a Workspace or an enclosing collection' : 'a Workspace';
         foreach ($this->arguments as $arg) {
-            if ($arg->isRequired() && !($arg->type instanceof Type && Workspace::class === $arg->type->name)) {
-                throw Invalid::requires($this->name, $role, $arg->name, "$plural may only require a Workspace");
+            $type = $arg->type instanceof Type ? $arg->type : null;
+            // The engine binds a check's enclosing collection, filtered to the selected items.
+            $supplied = Workspace::class === $type?->name || ($mayRequireCollection && $type?->isCollection() === true);
+            if ($arg->isRequired() && !$supplied) {
+                throw Invalid::requires($this->name, $role, $arg->name, "$plural may only require $allowed");
             }
         }
 

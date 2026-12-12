@@ -6,6 +6,7 @@ namespace DaggerModule;
 
 use Dagger\Attribute;
 use Dagger\Changeset;
+use Dagger\Container;
 use Dagger\Directory;
 use Dagger\LLM;
 use Dagger\Service;
@@ -88,6 +89,14 @@ class EntrypointApp
     public function entries(Directory $dir): array
     {
         return $dir->entries();
+    }
+
+    #[Attribute\DaggerFunction]
+    public function baseRelease(
+        #[Attribute\DefaultAddress('alpine:3.20')]
+        Container $base,
+    ): string {
+        return $base->file('/etc/alpine-release')->contents();
     }
 
     #[Attribute\DaggerFunction]

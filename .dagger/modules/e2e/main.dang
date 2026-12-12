@@ -828,8 +828,9 @@ type E2e {
   """
   The generated entrypoint, with the library this repository publishes, answers
   calls from a local and from a Git source: constructor, state, enums, nested
-  and empty lists, IDs, omitted values, one function per role, and an error
-  that keeps its message. A module that excludes files does not see them.
+  and empty lists, IDs, omitted values, a default address, one function per
+  role, and an error that keeps its message. A module that excludes files does
+  not see them.
   """
   pub generatedEntrypointCallCheck(ws: Workspace!): Void @check {
     assertCalls(generatedEntrypoint(withLocalLibrary(ws)).directory("/" + entrypointModulePath))
@@ -1079,6 +1080,7 @@ type E2e {
     assertContains(call(local, ["call", "commas", "--json"]), "a,b", "a comma should stay inside its element")
     assertContains(call(local, ["call", "nothing", "--json"]), "[]", "an empty list should stay a list")
     assertContains(call(local, ["call", "entries", "--dir", "./src"]), "EntrypointApp.php", "a Directory ID should load")
+    assertContains(call(local, ["call", "base-release"]), "3.20.", "an omitted Container should load from its default address")
     local.withExec(["dagger", "-m", ".", "check", "self-check"], experimentalPrivilegedNesting: true).sync
     assertContains(call(local, ["generate", "-l"]), "self-generate", "the generator should be listed")
     assertContains(call(local, ["start", "-l"]), "self-up", "the up function should be listed")

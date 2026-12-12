@@ -24,6 +24,22 @@ final class Invalid extends \RuntimeException implements RegistrationError
             TEXT);
     }
 
+    public static function defaultAddressType(string $methodName, string $argName, string $type): self
+    {
+        return new self(<<<TEXT
+            '$methodName' takes '$argName' with a default address, but '$argName' is '$type'.
+            A default address applies only to a Container.
+            TEXT);
+    }
+
+    public static function defaultAddressAndPath(string $methodName, string $argName): self
+    {
+        return new self(<<<TEXT
+            '$methodName' takes '$argName' with a default address and a default path.
+            An argument may have only one default.
+            TEXT);
+    }
+
     public static function agentTakesOneBase(string $methodName): self
     {
         return new self(<<<TEXT
@@ -36,7 +52,8 @@ final class Invalid extends \RuntimeException implements RegistrationError
     {
         return new self(<<<TEXT
             '$methodName' deprecates '$argName', which is required.
-            Only an optional argument can be deprecated: one with a default value, a nullable type or #[DefaultPath].
+            Only an optional argument can be deprecated: one with a default value,
+            a nullable type, #[DefaultPath] or #[DefaultAddress].
             TEXT);
     }
 

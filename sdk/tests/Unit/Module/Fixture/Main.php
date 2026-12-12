@@ -124,6 +124,22 @@ class Main
     }
 
     #[Attribute\DaggerFunction]
+    public function defaultBase(
+        #[Attribute\DefaultAddress('alpine:3.20')]
+        Container $base,
+    ): Container {
+        return $base;
+    }
+
+    #[Attribute\DaggerFunction]
+    public function nullableBase(
+        #[Attribute\DefaultAddress('alpine:3.20')]
+        ?Container $base = null,
+    ): ?Container {
+        return $base;
+    }
+
+    #[Attribute\DaggerFunction]
     public function scalars(Platform $platform, Json $json): string
     {
         return $platform . ' ' . $json;

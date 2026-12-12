@@ -44,6 +44,16 @@ Local changes to the vendored files:
 - `src/Command/EntrypointCommand.php`, which no console registers, and its only
   helpers `src/Service/FindsSrcDirectory.php` and `src/Service/DecodesValue.php`
   are removed with their tests: `bin/dagger-module` runs modules.
+- `src/Attribute/Deprecated.php`, which this repository adds, deprecates an object,
+  a field, a function, an argument or an enum case. `src/ValueObject/Argument.php`,
+  `DaggerField.php`, `DaggerFunction.php`, `DaggerObject.php` and `DaggerEnumCase.php`
+  carry its reason. `Argument.php` refuses it on a required argument, and
+  `DaggerObject.php` and `DaggerEnum.php` on an interface or an enum, which the engine
+  cannot deprecate, through two factories of
+  `src/Exception/RegistrationError/Invalid.php`. `tests/Unit/ValueObject/ArgumentTest.php`,
+  `DaggerFunctionTest.php`, `DaggerObjectTest.php` and `DaggerEnumTest.php` test them,
+  with the fixtures `tests/Unit/Unsupported/DeprecatedEnum.php` and
+  `DeprecatedInterface.php`, which this repository adds.
 
 Files this repository adds, which have no counterpart in dagger/dagger:
 

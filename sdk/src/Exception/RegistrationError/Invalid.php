@@ -72,4 +72,83 @@ final class Invalid extends \RuntimeException implements RegistrationError
             $rule.
             TEXT);
     }
+    public static function collectionMember(string $className, string $memberName, string $marker): self
+    {
+        return new self(<<<TEXT
+            '$memberName' is marked #[$marker], but $className is not marked #[Collection].
+            Only a collection has keys, get and delta members.
+            TEXT);
+    }
+
+    public static function collectionMemberKind(
+        string $className,
+        string $memberName,
+        string $kind,
+        string $marker,
+        string $rule,
+    ): self {
+        return new self(<<<TEXT
+            '$memberName' of $className is a $kind, but is marked #[$marker].
+            $rule.
+            TEXT);
+    }
+
+    public static function collectionInterface(string $className): self
+    {
+        return new self(<<<TEXT
+            $className is marked #[Collection], but is an interface.
+            Only an object can be a collection.
+            TEXT);
+    }
+
+    /** @param list<string> $memberNames */
+    public static function collectionMembers(string $className, string $role, array $memberNames): self
+    {
+        $names = "'" . implode("', '", $memberNames) . "'";
+
+        return new self(<<<TEXT
+            $className has more than one $role member: $names.
+            A collection has one keys member, one get member and at most one delta member.
+            TEXT);
+    }
+
+    public static function collectionMissing(string $className, string $role, string $rule): self
+    {
+        return new self(<<<TEXT
+            $className is marked #[Collection], but has no $role member.
+            $rule.
+            TEXT);
+    }
+
+    public static function collectionKeys(string $className, string $fieldName): self
+    {
+        return new self(<<<TEXT
+            The keys '$fieldName' of $className are not a non-null list of non-null keys.
+            Collection keys must be a non-null array of strings, ints, floats, bools, scalars or enum cases.
+            TEXT);
+    }
+
+    public static function collectionGet(string $className, string $methodName, string $problem): self
+    {
+        return new self(<<<TEXT
+            '$methodName' is the get function of $className, but $problem.
+            A get function takes one non-null argument of the key type and returns a non-null object.
+            TEXT);
+    }
+
+    public static function collectionDelta(string $className, string $fieldName, string $type): self
+    {
+        return new self(<<<TEXT
+            The delta '$fieldName' of $className is a $type.
+            A collection delta must be a Dagger\CollectionDelta.
+            TEXT);
+    }
+
+    public static function collectionOperation(string $className, string $functionName): self
+    {
+        return new self(<<<TEXT
+            '$functionName' of $className has the name of a collection operation.
+            The engine gives every collection keys, list, get and subset: rename the function.
+            TEXT);
+    }
 }

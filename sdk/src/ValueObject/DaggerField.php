@@ -19,6 +19,8 @@ final readonly class DaggerField
         public ?string $description,
         public ListOfType|Type $type,
         public ?string $deprecated = null,
+        public bool $collectionKeys = false,
+        public bool $collectionDelta = false,
     ) {
     }
 
@@ -52,7 +54,14 @@ final readonly class DaggerField
 
         $type = self::getType($field);
 
-        return new self($field->name, $description, $type, $deprecated);
+        return new self(
+            $field->name,
+            $description,
+            $type,
+            $deprecated,
+            collectionKeys: $field->getAttributes(Attribute\Keys::class) !== [],
+            collectionDelta: $field->getAttributes(Attribute\Delta::class) !== [],
+        );
     }
 
     private static function getType(ReflectionProperty $field): ListOfType|Type

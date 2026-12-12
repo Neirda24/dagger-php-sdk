@@ -46,6 +46,15 @@ Local changes to the vendored files:
   that Go's `time.ParseDuration` reads, or a duration under `1s` other than `0`.
   `src/Exception/RegistrationError/Invalid.php` reports it with `cachePolicy()`, and
   `tests/Unit/ValueObject/DaggerFunctionTest.php` tests both.
+- `src/ValueObject/DaggerObject.php`, `src/ValueObject/DaggerField.php` and
+  `src/ValueObject/DaggerFunction.php` read the collection attributes into
+  `collection`, `collectionKeys`, `collectionDelta` and `collectionGet`.
+  `DaggerObject` refuses a collection that the engine refuses, and a marker on
+  the wrong member or without `#[DaggerFunction]`. `DaggerFunction` lets a check
+  require a collection, which the engine supplies. `src/ValueObject/Type.php`
+  gains `isCollection()`. `src/Exception/RegistrationError/Invalid.php` and
+  `MissingAttribute.php` have one factory per mistake, and
+  `tests/Unit/ValueObject/DaggerFunctionTest.php` expects the check's new rule.
 - `src/Command/EntrypointCommand.php`, which no console registers, and its only
   helpers `src/Service/FindsSrcDirectory.php` and `src/Service/DecodesValue.php`
   are removed with their tests: `bin/dagger-module` runs modules.
@@ -73,6 +82,10 @@ Files this repository adds, which have no counterpart in dagger/dagger:
   `tests/Unit/Codegen/CodegenTest.php`, `tests/Unit/Codegen/Fixture/` and this file.
 - `src/Attribute/Cache.php`, which `src/Module/DangEntrypointRenderer.php` registers
   with `withCachePolicy`.
+- `src/Attribute/Collection.php`, `Keys.php`, `Get.php` and `Delta.php`, which
+  `src/Module/DangEntrypointRenderer.php` registers with `withCollection` and the
+  `withCollection*` member calls. `src/Module/CollectionBases.php` gives each
+  collection back the hidden base the engine sent with it.
 
 `.gitignore` replaces the upstream one: it ignores `vendor/`, `generated/` and `.cache/`,
 not the upstream tree's tooling files.

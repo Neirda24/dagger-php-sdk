@@ -152,7 +152,7 @@ class DaggerFunctionTest extends TestCase
             new Type('void'),
             new Type(Container::class),
             'a check',
-            'Checks may only require a Workspace',
+            'Checks may only require a Workspace or an enclosing collection',
             'Checks must return void',
         ];
         yield 'generator' => [

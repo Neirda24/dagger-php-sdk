@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Dagger\Tests\Unit\Module;
 
+use Dagger\CollectionDelta;
 use Dagger\Module\DangEntrypointRenderer;
 use Dagger\Module\Description;
 use Dagger\Module\FunctionError;
 use Dagger\ModuleNaming;
+use Dagger\ValueObject\Argument;
 use Dagger\ValueObject\DaggerEnum;
 use Dagger\ValueObject\DaggerEnumCase;
+use Dagger\ValueObject\DaggerField;
+use Dagger\ValueObject\DaggerFunction;
 use Dagger\ValueObject\DaggerObject;
 use Dagger\ValueObject\ListOfType;
 use Dagger\ValueObject\Type;
@@ -98,6 +102,10 @@ class DangEntrypointRendererTest extends TestCase
         yield 'deprecated function' => ["function(\"hello\", typeDef.withKind(TypeDefKind.STRING_KIND))\n            .withDeprecated(reason: \"Use greet instead.\")"];
         yield 'deprecated argument without a reason' => ['.withArg("name", typeDef.withOptional(true).withKind(TypeDefKind.STRING_KIND), deprecated: "")'];
         yield 'deprecated enum member' => ['.withEnumMember("Slow", value: "slow", deprecated: "Use Fast instead.")'];
+        yield 'collection' => ["typeDef.withObject(\"Packages\", description: \"Packages by name.\")\n        .withCollection\n"];
+        yield 'collection keys' => ["  .withField(\"names\", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)))\n        .withCollectionKeys(\"names\")"];
+        yield 'collection delta' => ["  .withField(\"changes\", typeDef.withOptional(true).withObject(\"CollectionDelta\"))\n        .withCollectionDelta(\"changes\")"];
+        yield 'check on an enclosing collection' => ["  .withCheck\n            .withArg(\"packages\", typeDef.withObject(\"Packages\"))"];
     }
 
     #[Test]
@@ -107,6 +115,44 @@ class DangEntrypointRendererTest extends TestCase
 
         self::assertStringNotContainsString('notExposed', $types);
         self::assertStringNotContainsString('"null"', $types);
+    }
+
+    #[Test]
+    public function itNamesOnlyTheCollectionMembersThatTheEngineCannotFind(): void
+    {
+        $types = DangEntrypointRenderer::renderTypes(Description::fromDirectory(self::FIXTURE), $this->naming());
+
+        self::assertStringNotContainsString('.withCollectionGet', $types, 'get keeps its default name');
+        self::assertSame(1, substr_count($types, '.withCollection' . "\n"));
+    }
+
+    #[Test]
+    public function itNamesNoCollectionMemberThatKeepsItsDefaultName(): void
+    {
+        $collection = new DaggerObject(
+            name: \DaggerModule\Packages::class,
+            fields: [
+                new DaggerField('keys', null, new ListOfType(new Type('string')), collectionKeys: true),
+                new DaggerField('delta', null, new Type(CollectionDelta::class), collectionDelta: true),
+            ],
+            functions: [
+                new DaggerFunction(
+                    'get',
+                    null,
+                    [new Argument('name', '', new Type('string'))],
+                    new Type(\DaggerModule\Package::class),
+                    collectionGet: true,
+                ),
+            ],
+            collection: true,
+        );
+
+        $types = DangEntrypointRenderer::renderTypes(new Description([$collection]), $this->naming());
+
+        self::assertStringContainsString(".withCollection\n", $types);
+        self::assertStringNotContainsString('.withCollectionKeys', $types);
+        self::assertStringNotContainsString('.withCollectionGet', $types);
+        self::assertStringNotContainsString('.withCollectionDelta', $types);
     }
 
     #[Test]

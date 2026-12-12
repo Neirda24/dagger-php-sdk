@@ -83,6 +83,7 @@ final readonly class CallDispatcher
         return $this->codec->encode(
             $method->invokeArgs($receiver, $this->arguments($method, $values)),
             $function->returnType,
+            $receiver,
         );
     }
 

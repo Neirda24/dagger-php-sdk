@@ -10,6 +10,8 @@ use Dagger\TypeDefKind;
 use Dagger\ValueObject\ListOfType;
 use DaggerModule\Helper;
 use DaggerModule\Main;
+use DaggerModule\Package;
+use DaggerModule\Packages;
 use DaggerModule\Shape;
 use DaggerModule\Mode;
 use Nette\PhpGenerator\ClassType;
@@ -29,7 +31,7 @@ class EntrypointMetadataTest extends TestCase
         $description = Description::fromDirectory(__DIR__ . '/Fixture');
 
         self::assertSame(
-            [Helper::class, Main::class, Shape::class],
+            [Helper::class, Main::class, Package::class, Packages::class, Shape::class],
             array_map(static fn($object) => $object->name, $description->objects),
         );
         self::assertSame(
@@ -57,6 +59,21 @@ class EntrypointMetadataTest extends TestCase
             TypeDefKind::OBJECT_KIND,
             $main->daggerFunctions['withMode']->returnType->typeDefKind,
         );
+    }
+
+    #[Test]
+    public function itReadsACollectionAndItsMembers(): void
+    {
+        $objects = Description::fromDirectory(__DIR__ . '/Fixture')->objects;
+        $packages = $objects[3];
+
+        self::assertTrue($packages->collection);
+        self::assertTrue($packages->daggerFields['names']->collectionKeys);
+        self::assertTrue($packages->daggerFields['changes']->collectionDelta);
+        self::assertTrue($packages->daggerFunctions['get']->collectionGet);
+        self::assertFalse($packages->daggerFunctions['without']->collectionGet);
+        self::assertFalse($objects[2]->collection);
+        self::assertTrue($objects[2]->daggerFunctions['verify']->withCheck);
     }
 
     #[Test]

@@ -37,4 +37,13 @@ final class MissingAttribute extends \RuntimeException implements RegistrationEr
             . ", array fields require $missingAttribute",
         );
     }
+
+    public static function collectionMember(string $memberName, string $marker): self
+    {
+        $missingAttribute = \Dagger\Attribute\DaggerFunction::class;
+        return new self(
+            "Collection member '$memberName' is marked $marker"
+            . ", collection members require $missingAttribute",
+        );
+    }
 }

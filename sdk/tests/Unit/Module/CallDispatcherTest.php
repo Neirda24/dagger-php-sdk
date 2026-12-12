@@ -112,6 +112,44 @@ class CallDispatcherTest extends TestCase
         );
     }
 
+    #[Test, DataProvider('provideCollectionCalls')]
+    public function itKeepsTheBaseOfACollection(?string $expected, string $function, string $arguments): void
+    {
+        $result = json_decode(
+            $this->dispatcher()->call(
+                'Packages',
+                '{"names":["a","b"],"changes":null,"__daggerCollectionBase":"the-base"}',
+                $function,
+                $arguments,
+            ),
+            true,
+        );
+
+        self::assertSame($expected, $result['__daggerCollectionBase'] ?? null);
+    }
+
+    /** @return Generator<string, array{?string, string, string}> */
+    public static function provideCollectionCalls(): Generator
+    {
+        yield 'a copy of the receiver keeps its base' => ['the-base', 'without', '{"name":"b"}'];
+        yield 'a new collection of its class keeps it too' => ['the-base', 'fresh', '{}'];
+        yield 'an item gets none' => [null, 'get', '{"name":"b"}'];
+    }
+
+    #[Test]
+    public function itPassesAnEnclosingCollectionToACheck(): void
+    {
+        self::assertSame(
+            'null',
+            $this->dispatcher()->call(
+                'Package',
+                '{"name":"a"}',
+                'verify',
+                '{"packages":{"names":["a"],"changes":null,"__daggerCollectionBase":"the-base"}}',
+            ),
+        );
+    }
+
     #[Test]
     public function itLoadsIdArguments(): void
     {

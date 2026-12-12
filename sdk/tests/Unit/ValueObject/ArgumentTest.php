@@ -6,8 +6,10 @@ namespace Dagger\Tests\Unit\ValueObject;
 
 use Dagger\Attribute\DaggerFunction;
 use Dagger\Attribute\DaggerObject;
+use Dagger\Attribute\DefaultAddress;
 use Dagger\Attribute\DefaultPath;
 use Dagger\Attribute\Deprecated;
+use Dagger\Attribute\ListOfType;
 use Dagger\Container;
 use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Exception\RegistrationError\MissingAttribute;
@@ -56,6 +58,14 @@ class ArgumentTest extends TestCase
     }
 
     #[Test]
+    public function itTakesADefaultAddressForADefault(): void
+    {
+        $argument = new Argument('base', '', new Type(Container::class), defaultAddress: 'alpine:3.20');
+
+        self::assertFalse($argument->isRequired());
+    }
+
+    #[Test]
     #[DataProvider('provideReflectionParameters')]
     public function itBuildsFromReflectionParameter(
         Argument $expected,
@@ -100,6 +110,34 @@ class ArgumentTest extends TestCase
             }))->getConstructor()->getParameters()[0],
             Invalid::deprecatesRequired('__construct', 'value'),
         ];
+
+        yield 'default address on a string' => [
+            (new ReflectionClass(new #[DaggerObject] class () {
+                #[DaggerFunction]
+                public function func(#[DefaultAddress('alpine:3.20')] string $tag): void {}
+            }))->getMethod('func')->getParameters()[0],
+            Invalid::defaultAddressType('func', 'tag', 'string'),
+        ];
+
+        yield 'default address on a list of containers' => [
+            (new ReflectionClass(new #[DaggerObject] class () {
+                #[DaggerFunction]
+                public function func(
+                    #[DefaultAddress('alpine:3.20')]
+                    #[ListOfType(Container::class)]
+                    array $bases,
+                ): void {}
+            }))->getMethod('func')->getParameters()[0],
+            Invalid::defaultAddressType('func', 'bases', 'array'),
+        ];
+
+        yield 'default address and default path' => [
+            (new ReflectionClass(new #[DaggerObject] class () {
+                #[DaggerFunction]
+                public function func(#[DefaultAddress('alpine:3.20')] #[DefaultPath('.')] Container $base): void {}
+            }))->getMethod('func')->getParameters()[0],
+            Invalid::defaultAddressAndPath('func', 'base'),
+        ];
     }
 
     #[Test]
@@ -128,6 +166,7 @@ class ArgumentTest extends TestCase
             public function func(
                 #[Deprecated('Use other.')] ?string $nullable,
                 #[Deprecated('Use other.')] #[DefaultPath('./test')] File $path,
+                #[Deprecated('Use other.')] #[DefaultAddress('alpine:3.20')] Container $base,
                 #[Deprecated('Use other.')] string $defaulted = 'value',
             ): void {
             }
@@ -135,7 +174,8 @@ class ArgumentTest extends TestCase
 
         yield 'nullable' => [$parameters[0]];
         yield 'default path' => [$parameters[1]];
-        yield 'default value' => [$parameters[2]];
+        yield 'default address' => [$parameters[2]];
+        yield 'default value' => [$parameters[3]];
 
         yield 'promoted field with a default value' => [(new ReflectionClass(new #[DaggerObject] class () {
             #[DaggerFunction]
@@ -236,6 +276,20 @@ class ArgumentTest extends TestCase
             self::getReflectionParameter(
                 DaggerObjectWithDaggerFunctions::class,
                 'fileWithDefaultPath',
+                'value',
+            )
+        ];
+
+        yield 'Container with default address' => [
+            new Argument(
+                'value',
+                '',
+                new Type(Container::class, false),
+                defaultAddress: 'alpine:3.20',
+            ),
+            self::getReflectionParameter(
+                DaggerObjectWithDaggerFunctions::class,
+                'containerWithDefaultAddress',
                 'value',
             )
         ];

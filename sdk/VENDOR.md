@@ -52,6 +52,13 @@ Local changes to the vendored files:
   `src/ValueObject/DaggerEnum.php` on an interface or an enum, through two factories of
   `src/Exception/RegistrationError/Invalid.php`. Their tests in `tests/Unit/ValueObject/`
   cover it.
+- `src/Attribute/DefaultAddress.php`, which upstream lacks, gives a `Container`
+  argument the image address the engine loads it from when the caller omits it.
+  `src/ValueObject/Argument.php` counts it as a default and refuses it on another
+  type or beside `DefaultPath`, through two factories added to
+  `src/Exception/RegistrationError/Invalid.php`.
+  `tests/Unit/ValueObject/ArgumentTest.php` and
+  `tests/Unit/Fixture/DaggerObjectWithDaggerFunctions.php` cover it.
 - `src/Command/EntrypointCommand.php`, which no console registers, and its only
   helpers `src/Service/FindsSrcDirectory.php` and `src/Service/DecodesValue.php`
   are removed with their tests: `bin/dagger-module` runs modules.

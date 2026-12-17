@@ -95,7 +95,8 @@ client is temporary: move the code to `core()`.
 
 A role attribute next to `#[DaggerFunction]` registers the function for a CLI command. The
 SDK rejects a role function that does not match its row in the table. An argument is
-optional when it has a default value, a nullable type or `#[DefaultPath]`; others are required.
+optional when it has a default value, a nullable type, `#[DefaultPath]` or
+[`#[DefaultAddress]`](#default-addresses); others are required.
 
 | Attribute | Command | Return type | Required arguments | Engine API since |
 | --- | --- | --- | --- | --- |
@@ -164,11 +165,11 @@ class LegacyBuilder
 ```
 
 Generation refuses a deprecated argument that is required, one without a default value,
-a nullable type or `#[DefaultPath]`, as the Go, Python and TypeScript SDKs do. On a
-promoted property that is a field, `#[Deprecated]` deprecates the field, and the
-constructor argument only when it is optional. Generation refuses `#[Deprecated]` on an
-enum or an interface, which the engine cannot deprecate: deprecate their cases or
-functions instead.
+a nullable type, `#[DefaultPath]` or `#[DefaultAddress]`, as the Go, Python and
+TypeScript SDKs do. On a promoted property that is a field, `#[Deprecated]` deprecates
+the field, and the constructor argument only when it is optional. Generation refuses
+`#[Deprecated]` on an enum or an interface, which the engine cannot deprecate: deprecate
+their cases or functions instead.
 
 The module's constructor, in `Query`, takes the deprecation of `__construct`, or that of
 the main object when it has no `__construct`. The SDK does not read PHP's own
@@ -177,6 +178,25 @@ the main object when it has no `__construct`. The SDK does not read PHP's own
 A module reads `#[Deprecated]` from the first `dagger/dagger` release that publishes the
 library with it. With an earlier library, or on the built-in PHP runtime, generation
 ignores the attribute without an error.
+
+## Default addresses
+
+`#[DefaultAddress]` gives a `Container` argument the image address the engine loads
+it from when the caller omits it:
+
+```php
+#[DaggerFunction]
+public function build(
+    #[DefaultAddress('alpine:3.20')]
+    Container $base,
+): Container {
+    return $base->withExec(['apk', 'add', 'git']);
+}
+```
+
+Generation refuses `#[DefaultAddress]` on an argument that is not a `Container`, and
+beside `#[DefaultPath]`: an argument has one default. A nullable `Container` that
+defaults to `null` may have a default address.
 
 ## Generate SDK files
 

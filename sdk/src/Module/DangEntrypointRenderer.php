@@ -92,14 +92,30 @@ final readonly class DangEntrypointRenderer
         $lines = ['typeDef.' . ($isInterface ? 'withInterface' : 'withObject') . '(' . self::quote($name)
             . self::option('description', $object->description) . self::deprecated($object->deprecated) . ')'];
 
+        if ($object->collection) {
+            $lines[] = '  .withCollection';
+        }
+
+        // Each member call follows its member, as the Dang SDK registers them. The
+        // engine finds a member named keys, get or delta without its call.
         foreach ($object->daggerFields as $field) {
             $lines[] = '  .withField(' . self::quote($field->name) . ', ' . self::type($field->type, refuseInterfaces: true)
                 . self::option('description', $field->description) . self::deprecated($field->deprecated) . ')';
+            if ($field->collectionKeys && $field->name !== 'keys') {
+                $lines[] = '  .withCollectionKeys(' . self::quote($field->name) . ')';
+            }
+            if ($field->collectionDelta && $field->name !== 'delta') {
+                $lines[] = '  .withCollectionDelta(' . self::quote($field->name) . ')';
+            }
         }
 
         foreach ($object->daggerFunctions as $function) {
-            if (!$function->isConstructor()) {
-                array_push($lines, ...self::wrap('withFunction', self::function($function)));
+            if ($function->isConstructor()) {
+                continue;
+            }
+            array_push($lines, ...self::wrap('withFunction', self::function($function)));
+            if ($function->collectionGet && $function->name !== 'get') {
+                $lines[] = '  .withCollectionGet(' . self::quote($function->name) . ')';
             }
         }
 

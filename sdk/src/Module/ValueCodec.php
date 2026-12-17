@@ -27,23 +27,27 @@ final readonly class ValueCodec
     public function __construct(
         private Serialisation\Serialiser $serialiser,
         private Client $client,
+        private CollectionBases $bases = new CollectionBases(),
     ) {
     }
 
     public static function forClient(Client $client): self
     {
+        $bases = new CollectionBases();
+
         return new self(new Serialisation\Serialiser(
             [
                 new Serialisation\AbstractScalarSubscriber(),
                 new Serialisation\IdableSubscriber(),
                 new Serialisation\EnumSubscriber(),
+                $bases,
             ],
             [
                 new Serialisation\AbstractScalarHandler(),
                 new Serialisation\IdableHandler($client),
                 new Serialisation\EnumHandler(),
             ],
-        ), $client);
+        ), $client, $bases);
     }
 
     public function decode(mixed $value, ListOfType|Type $type): mixed
@@ -96,8 +100,13 @@ final readonly class ValueCodec
         return $decoded;
     }
 
-    public function encode(mixed $value, ListOfType|Type|null $type = null): string
+    /** @param ?object $receiver the object the function runs on, whose collection base a copy keeps */
+    public function encode(mixed $value, ListOfType|Type|null $type = null, ?object $receiver = null): string
     {
+        if ($receiver !== null) {
+            $this->bases->inherit($receiver, $value);
+        }
+
         return $this->serialiser->serialise(self::encodable($value, $type));
     }
 
@@ -144,6 +153,9 @@ final readonly class ValueCodec
             throw self::unexpected($state, new Type($class));
         }
 
+        $base = $state[CollectionBases::FIELD] ?? null;
+        unset($state[CollectionBases::FIELD]);
+
         $decoded = [];
         foreach ((new ReflectionClass($class))->getProperties() as $property) {
             $name = $property->getName();
@@ -165,6 +177,10 @@ final readonly class ValueCodec
             \Closure::bind(function () use ($name, $value): void {
                 $this->$name = $value;
             }, $object, $declaringClass)();
+        }
+
+        if (is_string($base)) {
+            $this->bases->remember($object, $base);
         }
 
         return $object;

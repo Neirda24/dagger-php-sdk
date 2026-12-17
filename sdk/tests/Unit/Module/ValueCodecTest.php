@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dagger\Tests\Unit\Module;
 
 use Dagger\Client;
+use Dagger\CollectionDelta;
 use Dagger\Container;
 use Dagger\Directory;
 use Dagger\GraphQl\QueryBuilderChain;
@@ -17,6 +18,7 @@ use Dagger\ValueObject\Type;
 use DaggerModule\Helper;
 use DaggerModule\Main;
 use DaggerModule\Mode;
+use DaggerModule\Packages;
 use Generator;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -213,6 +215,76 @@ class ValueCodecTest extends TestCase
             ['greeting' => 'hi', 'modes' => ['Fast'], 'source' => null, 'helper' => null],
             json_decode($this->codec()->encode($main, new Type(Main::class)), true),
         );
+    }
+
+    #[Test]
+    public function itGivesACollectionBackItsBase(): void
+    {
+        $codec = $this->codec();
+        $packages = $codec->decode(
+            ['names' => ['a'], 'changes' => null, '__daggerCollectionBase' => 'the-base'],
+            new Type(Packages::class),
+        );
+
+        self::assertSame(['a'], $packages->names);
+        self::assertSame(
+            ['names' => ['a'], 'changes' => null, '__daggerCollectionBase' => 'the-base'],
+            json_decode($codec->encode($packages, new Type(Packages::class)), true),
+        );
+    }
+
+    #[Test]
+    public function itGivesACopyOfTheReceiverTheReceiversBase(): void
+    {
+        $codec = $this->codec();
+        $receiver = $codec->decode(
+            ['names' => ['a', 'b'], '__daggerCollectionBase' => 'the-base'],
+            new Type(Packages::class),
+        );
+
+        $encoded = json_decode($codec->encode($receiver->without('b'), new Type(Packages::class), $receiver), true);
+
+        self::assertSame(['a'], $encoded['names']);
+        self::assertSame('the-base', $encoded['__daggerCollectionBase']);
+    }
+
+    #[Test]
+    public function itGivesNoBaseToACollectionWithoutOne(): void
+    {
+        $codec = $this->codec();
+        $receiver = $codec->decode(['names' => ['a']], new Type(Packages::class));
+
+        $encoded = json_decode($codec->encode($receiver->without('a'), new Type(Packages::class), $receiver), true);
+
+        self::assertArrayNotHasKey('__daggerCollectionBase', $encoded);
+        self::assertArrayNotHasKey(
+            '__daggerCollectionBase',
+            json_decode($codec->encode(new Packages(['a']), new Type(Packages::class)), true),
+        );
+    }
+
+    #[Test]
+    public function itKeepsTheBaseOfANestedCollection(): void
+    {
+        $codec = $this->codec();
+        $helper = $codec->decode(['label' => 'x', 'modes' => []], new Type(\DaggerModule\Helper::class));
+        $packages = $codec->decode(['names' => [], '__daggerCollectionBase' => 'the-base'], new Type(Packages::class));
+
+        self::assertSame(
+            '[{"names":[],"changes":null,"__daggerCollectionBase":"the-base"},{"label":"x","modes":[]}]',
+            $codec->encode([$packages, $helper]),
+        );
+    }
+
+    #[Test]
+    public function itLoadsTheDeltaLikeAnyObjectField(): void
+    {
+        $packages = $this->codec()->decode(
+            ['names' => ['a'], 'changes' => 'the-id', '__daggerCollectionBase' => 'the-base'],
+            new Type(Packages::class),
+        );
+
+        self::assertInstanceOf(CollectionDelta::class, $packages->changes);
     }
 
     #[Test]

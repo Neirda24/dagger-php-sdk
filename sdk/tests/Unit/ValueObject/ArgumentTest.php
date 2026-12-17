@@ -6,7 +6,10 @@ namespace Dagger\Tests\Unit\ValueObject;
 
 use Dagger\Attribute\DaggerFunction;
 use Dagger\Attribute\DaggerObject;
+use Dagger\Attribute\DefaultPath;
+use Dagger\Attribute\Deprecated;
 use Dagger\Container;
+use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Exception\RegistrationError\MissingAttribute;
 use Dagger\File;
 use Dagger\Json;
@@ -81,6 +84,63 @@ class ArgumentTest extends TestCase
             }))->getMethod('func')->getParameters()[0],
             MissingAttribute::listOfType('func', 'noSubtype')
         ];
+
+        yield 'Deprecated required argument' => [
+            (new ReflectionClass(new #[DaggerObject] class () {
+                #[DaggerFunction]
+                public function func(#[Deprecated('Use other.')] string $value): void {}
+            }))->getMethod('func')->getParameters()[0],
+            Invalid::deprecatesRequired('func', 'value'),
+        ];
+
+        yield 'Deprecated required promoted property that is no field' => [
+            (new ReflectionClass(new #[DaggerObject] class ('value') {
+                #[DaggerFunction]
+                public function __construct(#[Deprecated('Use other.')] public string $value) {}
+            }))->getConstructor()->getParameters()[0],
+            Invalid::deprecatesRequired('__construct', 'value'),
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('provideDeprecatedOptionalArguments')]
+    public function itDeprecatesAnOptionalArgument(ReflectionParameter $reflection): void
+    {
+        self::assertSame('Use other.', Argument::fromReflection($reflection)->deprecated);
+    }
+
+    #[Test]
+    public function itLeavesTheRequiredArgumentOfADeprecatedPromotedFieldAlone(): void
+    {
+        $parameter = (new ReflectionClass(new #[DaggerObject] class ('value') {
+            #[DaggerFunction]
+            public function __construct(#[DaggerFunction, Deprecated('Use other.')] public string $value) {}
+        }))->getConstructor()->getParameters()[0];
+
+        self::assertNull(Argument::fromReflection($parameter)->deprecated);
+    }
+
+    /** @return Generator<array{ReflectionParameter}> */
+    public static function provideDeprecatedOptionalArguments(): Generator
+    {
+        $parameters = (new ReflectionClass(new #[DaggerObject] class () {
+            #[DaggerFunction]
+            public function func(
+                #[Deprecated('Use other.')] ?string $nullable,
+                #[Deprecated('Use other.')] #[DefaultPath('./test')] File $path,
+                #[Deprecated('Use other.')] string $defaulted = 'value',
+            ): void {
+            }
+        }))->getMethod('func')->getParameters();
+
+        yield 'nullable' => [$parameters[0]];
+        yield 'default path' => [$parameters[1]];
+        yield 'default value' => [$parameters[2]];
+
+        yield 'promoted field with a default value' => [(new ReflectionClass(new #[DaggerObject] class () {
+            #[DaggerFunction]
+            public function __construct(#[DaggerFunction, Deprecated('Use other.')] public string $value = 'value') {}
+        }))->getConstructor()->getParameters()[0]];
     }
 
     /** @return Generator<array{ 0: Argument, 1:ReflectionNamedType}> */

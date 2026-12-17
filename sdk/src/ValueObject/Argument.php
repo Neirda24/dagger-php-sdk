@@ -6,6 +6,7 @@ namespace Dagger\ValueObject;
 
 use Dagger\Attribute;
 use Dagger\Client\IdAble;
+use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Exception\RegistrationError\MissingAttribute;
 use Dagger\Exception\UnsupportedType;
 use Dagger\Json;
@@ -22,6 +23,7 @@ final readonly class Argument
         public ?Json $default = null,
         public ?string $defaultPath = null,
         public ?array $ignore = null,
+        public ?string $deprecated = null,
     ) {
         if (!$type->nullable && $this->default == new Json('null')) {
             throw new RuntimeException(sprintf(
@@ -53,13 +55,38 @@ final readonly class Argument
             ->getAttributes(Attribute\Ignore::class)) ?: null)
             ?->newInstance();
 
-        return new self(
+        $argument = new self(
             name: $parameter->name,
             description: $description ?? '',
             type: self::getType($parameter),
             default: self::getDefault($parameter),
             defaultPath: $defaultPathAttribute?->path,
             ignore: $ignoreAttribute?->ignore,
+            deprecated: (current($parameter
+                ->getAttributes(Attribute\Deprecated::class)) ?: null)
+                ?->newInstance()
+                ?->reason,
+        );
+
+        if ($argument->deprecated === null || !$argument->isRequired()) {
+            return $argument;
+        }
+
+        // A promoted property hands its attributes to its parameter too: on a field, it deprecates the field alone.
+        if (self::promotesField($parameter)) {
+            return new self(
+                $argument->name,
+                $argument->description,
+                $argument->type,
+                $argument->default,
+                $argument->defaultPath,
+                $argument->ignore,
+            );
+        }
+
+        throw Invalid::deprecatesRequired(
+            $parameter->getDeclaringFunction()->getName(),
+            $parameter->getName(),
         );
     }
 
@@ -67,6 +94,19 @@ final readonly class Argument
     {
         return $this->default === null
             && $this->defaultPath === null;
+    }
+
+    /** Whether the parameter promotes a property that DaggerObject registers as a field. */
+    private static function promotesField(ReflectionParameter $parameter): bool
+    {
+        $class = $parameter->getDeclaringClass();
+        if ($class === null || !$parameter->isPromoted()) {
+            return false;
+        }
+
+        $property = $class->getProperty($parameter->name);
+
+        return $property->isPublic() && $property->getAttributes(Attribute\DaggerFunction::class) !== [];
     }
 
     private static function getType(ReflectionParameter $parameter): ListOfType | Type

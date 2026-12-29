@@ -133,8 +133,8 @@ final readonly class ValueCodec
     /**
      * The serialiser leaves an untyped array as it found it and knows nothing of
      * ListOfType, so a declared list and any Dagger object that may hold one are
-     * decoded here. They are removed first because a readonly property can only
-     * be initialised once.
+     * decoded here. The serialiser skips them, even for their default value,
+     * because a readonly property can only be initialised once.
      *
      * @param class-string $class
      */
@@ -152,16 +152,17 @@ final readonly class ValueCodec
                 continue;
             }
 
-            $decoded[] = [$name, $property->getDeclaringClass()->getName(), $this->decode($state[$name], $type)];
+            $decoded[$name] = [$property->getDeclaringClass()->getName(), $this->decode($state[$name], $type)];
             unset($state[$name]);
         }
 
         $object = $this->serialiser->deserialise(
             json_encode($state === [] ? new stdClass() : $state, JSON_THROW_ON_ERROR),
             $class,
+            array_keys($decoded),
         );
 
-        foreach ($decoded as [$name, $declaringClass, $value]) {
+        foreach ($decoded as $name => [$declaringClass, $value]) {
             \Closure::bind(function () use ($name, $value): void {
                 $this->$name = $value;
             }, $object, $declaringClass)();

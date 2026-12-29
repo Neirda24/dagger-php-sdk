@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dagger\Service\Serialisation;
 
+use JMS\Serializer\DeserializationContext;
 use JMS\Serializer\EventDispatcher\EventDispatcher;
 use JMS\Serializer\EventDispatcher\PreDeserializeEvent;
 use JMS\Serializer\EventDispatcher\PreSerializeEvent;
@@ -53,7 +54,8 @@ final readonly class Serialiser
         );
     }
 
-    public function deserialise(string $value, string $type): mixed
+    /** @param string[] $skippedProperties the properties of $type that the caller sets itself */
+    public function deserialise(string $value, string $type, array $skippedProperties = []): mixed
     {
         if ($value === 'null') {
             return null;
@@ -63,6 +65,7 @@ final readonly class Serialiser
             $value,
             $type,
             'json',
+            DeserializationContext::create()->addExclusionStrategy(new SkippedProperties($skippedProperties)),
         );
     }
 }

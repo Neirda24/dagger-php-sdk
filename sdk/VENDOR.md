@@ -48,9 +48,13 @@ Local changes to the vendored files:
 - `src/Command/EntrypointCommand.php`, which no console registers, and its only
   helpers `src/Service/FindsSrcDirectory.php` and `src/Service/DecodesValue.php`
   are removed with their tests: `bin/dagger-module` runs modules.
+- `src/Service/Serialisation/Serialiser.php` can skip properties of the object it
+  deserialises: `ValueCodec` sets them itself, and a readonly one takes no second
+  value.
 
 Files this repository adds, which have no counterpart in dagger/dagger:
 
+- `src/Service/Serialisation/SkippedProperties.php`, which `Serialiser.php` uses.
 - `src/Module/`, `bin/dagger-module`, `tests/Unit/Module/`, `tests/Unit/Client/`,
   `tests/Unit/Codegen/CodegenTest.php`, `tests/Unit/Codegen/Fixture/` and this file.
 

@@ -6,13 +6,16 @@ namespace Dagger\Tests\Unit\ValueObject;
 
 use Dagger\Attribute\DaggerFunction;
 use Dagger\Attribute\DaggerObject;
+use Dagger\Attribute\ListOfType;
 use Dagger\Container;
+use Dagger\Directory;
 use Dagger\Exception\RegistrationError\MissingAttribute;
 use Dagger\File;
 use Dagger\Json;
 use Dagger\Tests\Unit\Fixture\DaggerObjectWithDaggerFunctions;
 use Dagger\Tests\Unit\Fixture\EnumDefaults;
 use Dagger\ValueObject\Argument;
+use Dagger\ValueObject\ListOfType as ListOfTypeValue;
 use Dagger\ValueObject\Type;
 use Generator;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -179,6 +182,43 @@ class ArgumentTest extends TestCase
                 'value',
             )
         ];
+    }
+
+    #[Test, DataProvider('provideVariadics')]
+    public function itReadsAVariadicArgumentAsAListThatIsEmptyByDefault(
+        ListOfTypeValue $expected,
+        ReflectionParameter $reflection,
+    ): void {
+        $argument = Argument::fromReflection($reflection);
+
+        self::assertEquals($expected, $argument->type);
+        self::assertEquals(new Json('[]'), $argument->default);
+        self::assertFalse($argument->isRequired());
+    }
+
+    /** @return Generator<string, array{ListOfTypeValue, ReflectionParameter}> */
+    public static function provideVariadics(): Generator
+    {
+        $class = new ReflectionClass(new #[DaggerObject] class () {
+            #[DaggerFunction]
+            public function strings(string ...$values): void {}
+
+            #[DaggerFunction]
+            public function objects(Directory ...$values): void {}
+
+            #[DaggerFunction]
+            public function lists(#[ListOfType('string')] array ...$values): void {}
+        });
+
+        foreach (
+            [
+                'strings' => new Type('string'),
+                'objects' => new Type(Directory::class),
+                'lists' => new ListOfTypeValue(new Type('string')),
+            ] as $method => $element
+        ) {
+            yield $method => [new ListOfTypeValue($element), $class->getMethod($method)->getParameters()[0]];
+        }
     }
 
     /**

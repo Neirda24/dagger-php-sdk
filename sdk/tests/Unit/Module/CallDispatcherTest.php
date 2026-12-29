@@ -58,6 +58,10 @@ class CallDispatcherTest extends TestCase
         ];
         yield 'empty list' => ['[]', 'rows', '{"rows":[]}'];
         yield 'a list with gaps stays a list' => ['["one","three"]', 'gaps', '{}'];
+        yield 'omitted variadic is empty' => ['"a"', 'join', '{"first":"a"}'];
+        yield 'empty variadic' => ['"a"', 'join', '{"first":"a","others":[]}'];
+        yield 'variadic after an omitted default' => ['"a-b-c"', 'join', '{"first":"a","others":["b","c"]}'];
+        yield 'variadic in any order' => ['"a+b"', 'join', '{"others":["b"],"separator":"+","first":"a"}'];
         yield 'void' => ['null', 'nothing', '{}'];
         yield 'scalars' => ['"linux\/arm64 {\"a\":1}"', 'scalars', '{"platform":"linux/arm64","json":"{\"a\":1}"}'];
     }
@@ -141,6 +145,10 @@ class CallDispatcherTest extends TestCase
         yield 'unknown function' => ['has no function gone', 'Main', '{}', 'gone', '{}'];
         yield 'not a dagger function' => ['not considered a dagger function', 'Main', '{}', 'notExposed', '{}'];
         yield 'missing argument' => ['missing the required argument value', 'Main', '{}', 'required', '{}'];
+        yield 'missing argument before a variadic' => [
+            'missing the required argument first', 'Main', '{}', 'join', '{"others":["b"]}',
+        ];
+        yield 'null for a variadic' => ['non-nullable type', 'Main', '{}', 'join', '{"first":"a","others":null}'];
         yield 'unknown argument' => ['has no argument gone', 'Main', '{}', 'greet', '{"gone":1}'];
         yield 'bad type' => ['int is not a value of the type string', 'Main', '{}', 'required', '{"value":1}'];
         yield 'null for a required argument' => [

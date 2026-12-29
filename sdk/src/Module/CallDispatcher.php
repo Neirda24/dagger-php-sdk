@@ -88,10 +88,11 @@ final readonly class CallDispatcher
 
     /**
      * An omitted argument is left out, so PHP applies the default it declares,
-     * while a null given by the caller reaches the function as null.
+     * while a null given by the caller reaches the function as null. PHP takes
+     * the values of a variadic argument by position only, so all of them are.
      *
      * @param array<string, mixed> $values
-     * @return array<string, mixed>
+     * @return array<string, mixed>|list<mixed>
      */
     private function arguments(ReflectionMethod $method, array $values): array
     {
@@ -114,7 +115,13 @@ final readonly class CallDispatcher
 
             if (array_key_exists($argument->name, $values)) {
                 $arguments[$argument->name] = $this->codec->decode($values[$argument->name], $argument->type);
-            } elseif (!$parameter->isDefaultValueAvailable()) {
+            } elseif ($parameter->isVariadic()) {
+                $arguments[$argument->name] = [];
+            } elseif ($parameter->isDefaultValueAvailable()) {
+                if ($method->isVariadic()) {
+                    $arguments[$argument->name] = $parameter->getDefaultValue();
+                }
+            } else {
                 $arguments[$argument->name] = $argument->type->nullable
                     ? null
                     : throw new InvalidArgumentException(sprintf(
@@ -124,6 +131,12 @@ final readonly class CallDispatcher
                         $argument->name,
                     ));
             }
+        }
+
+        if ($method->isVariadic()) {
+            $variadic = array_pop($arguments);
+
+            return [...array_values($arguments), ...array_values($variadic)];
         }
 
         return $arguments;

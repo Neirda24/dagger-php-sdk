@@ -901,7 +901,6 @@ type E2e {
   """
   pub generatedEntrypointCallCheck(ws: Workspace!): Void @check {
     assertCalls(generatedEntrypoint(ws).directory("/" + entrypointModulePath))
-
     assertTemplateCalls(
       phpSdk.generateScope(ws.withWorkdir(layeringModulePath), isModule: true, name: "layering", clients: [])
         .withWorkdir(".")
@@ -1200,6 +1199,35 @@ type E2e {
       .withExec(["composer", "install"] + (if (dev) { [] :: [String!]! } else { ["--no-dev"] }))
       .withMountedFile("/core-schema.json", mod.clientSchema)
       .withExec(["php", "scripts/codegen.php", "dagger:codegen", "--schema-file", "/core-schema.json"])
+  }
+
+  """
+  The entrypoint fixture with the library from sdk/, which its composer.json
+  installs in place of the published one.
+  """
+  let withLocalLibrary(ws: Workspace!): Workspace! {
+    let version = target.trimPrefix("v")
+    let library = phpSdk.libraries.dist(version, phpSdk.mod(ws, path: entrypointModulePath, findUp: false).clientSchema).directory("dagger")
+    let composer = entrypointModulePath + "/composer.json"
+    let repository = "{\"type\": \"path\", \"url\": \"./lib\", \"options\": {\"versions\": {\"dagger/dagger\": \"" + version + "\"}}}"
+    ws
+      .withDirectory("/" + entrypointModulePath + "/lib", library)
+      .withNewFile("/" + composer, contentsOf(ws, composer).replace("\"repositories\": [", "\"repositories\": [\n    " + repository + ","))
+  }
+
+  """
+  A variadic argument takes no value, one or several, after an argument that is
+  left out, with the library from sdk/.
+  """
+  pub entrypointVariadicCheck(ws: Workspace!): Void @check {
+    let local = callClient
+      .withDirectory("/work/app", generatedEntrypoint(withLocalLibrary(ws)).directory("/" + entrypointModulePath))
+      .withWorkdir("/work/app")
+      .withExec(["git", "init", "--quiet"])
+    assert(call(local, ["call", "join", "--first", "a"]).trimSpace == "a", "an omitted variadic argument should be empty")
+    assert(call(local, ["call", "join", "--first", "a", "--others", "b"]).trimSpace == "a-b", "a variadic argument should take one value")
+    assert(call(local, ["call", "join", "--first", "a", "--others", "b,c"]).trimSpace == "a-b-c", "a variadic argument should take several values")
+    null
   }
 
   """

@@ -121,6 +121,12 @@ class Main
     }
 
     #[Attribute\DaggerFunction]
+    public function join(string $first, string $separator = '-', string ...$others): string
+    {
+        return implode($separator, [$first, ...$others]);
+    }
+
+    #[Attribute\DaggerFunction]
     public function scalars(Platform $platform, Json $json): string
     {
         return $platform . ' ' . $json;

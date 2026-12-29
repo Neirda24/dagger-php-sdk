@@ -11,7 +11,7 @@ use JMS\Serializer\Metadata\PropertyMetadata;
 
 use function in_array;
 
-/** Leaves properties of the deserialised object, but not of the objects it holds, without even their default. */
+/** Skips properties of the root object, defaults included: the caller sets them, and a readonly one only once. */
 final readonly class SkippedProperties implements ExclusionStrategyInterface
 {
     private const ROOT_DEPTH = 1;

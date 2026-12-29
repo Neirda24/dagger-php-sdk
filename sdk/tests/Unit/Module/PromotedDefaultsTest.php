@@ -66,6 +66,16 @@ class PromotedDefaultsTest extends TestCase
     }
 
     #[Test]
+    public function itCallsAFunctionOnAnObjectConstructedWithoutArguments(): void
+    {
+        $dispatcher = new CallDispatcher($this->codec(), __NAMESPACE__ . '\\PromotedDefaults');
+
+        $state = $dispatcher->call('PromotedOptional', null, '', null);
+
+        self::assertSame('"private,nested"', $dispatcher->call('PromotedOptional', $state, 'joined', null));
+    }
+
+    #[Test]
     public function itAppliesTheDefaultOfAPropertyThatTheStateLacks(): void
     {
         $restored = $this->codec()->decode(['required' => []], new Type(Promoted::class));

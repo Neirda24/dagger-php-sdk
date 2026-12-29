@@ -6,10 +6,38 @@ namespace Dagger\Exception\RegistrationError;
 
 use Dagger\Exception\RegistrationError;
 use ReflectionClass;
+use ReflectionFunctionAbstract;
+use ReflectionMethod;
 use ReflectionParameter;
+use ReflectionProperty;
+use Roave\BetterReflection\Reflection\ReflectionClass as SourceReflectionClass;
 
 final class Invalid extends \RuntimeException implements RegistrationError
 {
+    /** @param non-empty-list<string> $refusals */
+    public static function module(array $refusals): self
+    {
+        if (count($refusals) === 1) {
+            return new self($refusals[0]);
+        }
+
+        $message = 'the module has ' . count($refusals) . ' errors.';
+        foreach ($refusals as $i => $refusal) {
+            $message .= "\n\n" . ($i + 1) . ") $refusal";
+        }
+
+        return new self($message);
+    }
+
+    public static function in(ReflectionMethod|ReflectionProperty $member, RegistrationError $error): self
+    {
+        $where = $member instanceof ReflectionMethod
+            ? self::describeFunction($member, $member->class)
+            : self::describeProperty($member);
+
+        return new self("$where: {$error->getMessage()}");
+    }
+
     public static function requires(string $methodName, string $role, string $argName, string $rule): self
     {
         return new self(<<<TEXT
@@ -28,7 +56,7 @@ final class Invalid extends \RuntimeException implements RegistrationError
 
     public static function nullableWithoutDefault(ReflectionParameter $parameter): self
     {
-        $function = self::describeFunction($parameter);
+        $function = self::describeParameterFunction($parameter);
         $type = $parameter->getType();
         $nonNullable = ltrim((string) $type, '?');
 
@@ -42,7 +70,7 @@ final class Invalid extends \RuntimeException implements RegistrationError
 
     public static function ignoredDefault(ReflectionParameter $parameter): self
     {
-        $function = self::describeFunction($parameter);
+        $function = self::describeParameterFunction($parameter);
 
         return new self(<<<TEXT
             $function gives '\$$parameter->name' a default value before a required argument.
@@ -52,7 +80,7 @@ final class Invalid extends \RuntimeException implements RegistrationError
 
     public static function nullableVariadic(ReflectionParameter $parameter): self
     {
-        $function = self::describeFunction($parameter);
+        $function = self::describeParameterFunction($parameter);
 
         return new self(<<<TEXT
             $function takes the nullable variadic argument '\$$parameter->name'.
@@ -64,7 +92,7 @@ final class Invalid extends \RuntimeException implements RegistrationError
     /** @param class-string $attribute */
     public static function variadicWithAttribute(ReflectionParameter $parameter, string $attribute): self
     {
-        $function = self::describeFunction($parameter);
+        $function = self::describeParameterFunction($parameter);
         $name = (new ReflectionClass($attribute))->getShortName();
 
         return new self(<<<TEXT
@@ -82,11 +110,24 @@ final class Invalid extends \RuntimeException implements RegistrationError
             TEXT);
     }
 
-    private static function describeFunction(ReflectionParameter $parameter): string
+    private static function describeParameterFunction(ReflectionParameter $parameter): string
     {
-        $function = $parameter->getDeclaringFunction();
-        $class = $parameter->getDeclaringClass()?->getName();
+        return self::describeFunction(
+            $parameter->getDeclaringFunction(),
+            $parameter->getDeclaringClass()?->getName(),
+        );
+    }
 
+    private static function describeProperty(ReflectionProperty $property): string
+    {
+        $class = $property->getDeclaringClass();
+        $line = SourceReflectionClass::createFromName($class->name)->getProperty($property->name)?->getStartLine();
+
+        return "$class->name::\$$property->name ({$class->getFileName()}:$line)";
+    }
+
+    private static function describeFunction(ReflectionFunctionAbstract $function, ?string $class): string
+    {
         return "$class::{$function->getName()}() ({$function->getFileName()}:{$function->getStartLine()})";
     }
 }

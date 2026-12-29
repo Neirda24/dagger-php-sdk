@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dagger\Service;
 
+use Closure;
 use Dagger\Attribute;
 use Dagger\ValueObject;
 use Roave\BetterReflection\BetterReflection;
@@ -17,15 +18,21 @@ final class FindsDaggerObjects
      * Finds all classes with the DaggerObject attribute.
      * Only looks within the given directory.
      *
+     * @param ?Closure(array<\ReflectionEnum|\ReflectionClass>): void $check runs before the classes are read
      * @return list<ValueObject\DaggerEnum|ValueObject\DaggerObject>
      */
-    public function __invoke(string $dir): array
+    public function __invoke(string $dir, ?Closure $check = null): array
     {
+        $classes = $this->reflectClassesInDirectory($dir);
+        if ($check !== null) {
+            $check($classes);
+        }
+
         return array_values(array_map(
             static fn($d) => $d instanceof \ReflectionEnum
                 ? ValueObject\DaggerEnum::fromReflection($d)
                 : ValueObject\DaggerObject::fromReflection($d),
-            $this->reflectClassesInDirectory($dir),
+            $classes,
         ));
     }
 

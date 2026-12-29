@@ -22,17 +22,14 @@ final readonly class Description
 
     public static function fromDirectory(string $directory): self
     {
-        $found = (new FindsDaggerObjects())($directory);
+        $found = (new FindsDaggerObjects())($directory, SignatureCheck::check(...));
 
         // The directory walk has no defined order, and a second generation must
         // write the same bytes.
         usort($found, static fn($a, $b) => strcmp($a->name, $b->name));
 
-        $objects = array_values(array_filter($found, static fn($d) => $d instanceof DaggerObject));
-        array_walk($objects, SignatureCheck::check(...));
-
         return new self(
-            $objects,
+            array_values(array_filter($found, static fn($d) => $d instanceof DaggerObject)),
             array_values(array_filter($found, static fn($d) => $d instanceof DaggerEnum)),
         );
     }

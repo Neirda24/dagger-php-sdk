@@ -2,6 +2,7 @@
 <?php declare(strict_types=1);
 
 use Dagger\Dagger;
+use Dagger\Exception\RegistrationError;
 use Dagger\Module\CallDispatcher;
 use Dagger\Module\DangEntrypointRenderer;
 use Dagger\Module\Description;
@@ -89,6 +90,9 @@ try {
         // the function's error to the engine; see FunctionError.
         $functionError->report($t, $functionErrorPath, STDERR, STDOUT);
         exit(2);
+    }
+    if ($t instanceof RegistrationError) {
+        fail($t->getMessage());
     }
     if (!$t instanceof QueryError) {
         fwrite(STDERR, sprintf("dagger-module: %s: %s\n%s\n", $t::class, $t->getMessage(), $t->getTraceAsString()));

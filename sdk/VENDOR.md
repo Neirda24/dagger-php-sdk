@@ -38,9 +38,9 @@ Local changes to the vendored files:
   returns a `Container`.
 - `src/Exception/RegistrationError/Invalid.php` has the errors of
   `src/Module/SignatureCheck.php`, which refuses, at generation, a nullable
-  argument that has neither a default value nor `#[DefaultPath]`, and a nullable
-  variadic argument. `src/ValueObject/Argument.php` still reads the first as
-  optional.
+  argument that has neither a default value nor `#[DefaultPath]`, a nullable
+  variadic argument, and `#[DefaultPath]` or `#[Ignore]` on a variadic argument.
+  `src/ValueObject/Argument.php` still reads the first as optional.
 - `src/ValueObject/Argument.php` reads a variadic argument as a list that is empty
   by default. Upstream reads it as a single value.
 - `src/functions.php` requires `src/dag.php` when the file is there, which

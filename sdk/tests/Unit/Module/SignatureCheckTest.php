@@ -5,18 +5,20 @@ declare(strict_types=1);
 namespace Dagger\Tests\Unit\Module;
 
 use Dagger\Exception\RegistrationError\Invalid;
+use Dagger\Exception\RegistrationError\MissingAttribute;
 use Dagger\Module\Description;
 use Dagger\Module\SignatureCheck;
+use Dagger\Tests\Unit\Unsupported\InheritedRefusal;
 use Dagger\Tests\Unit\Unsupported\NullableArguments;
+use Dagger\Tests\Unit\Unsupported\RefusedMembers;
 use Dagger\Tests\Unit\Unsupported\VariadicArguments;
-use Dagger\ValueObject\DaggerFunction;
-use Dagger\ValueObject\DaggerObject;
 use Generator;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use ReflectionMethod;
 
 #[Group('unit')]
@@ -29,17 +31,17 @@ class SignatureCheckTest extends TestCase
     {
         $reflection = new ReflectionMethod(NullableArguments::class, $method);
 
-        self::expectException(Invalid::class);
-        self::expectExceptionMessage(sprintf(
-            '%s::%s() (%s:%d) %s',
-            NullableArguments::class,
-            $method,
-            $reflection->getFileName(),
-            $reflection->getStartLine(),
-            $expected,
-        ));
-
-        self::check($method);
+        self::assertStringContainsString(
+            sprintf(
+                '%s::%s() (%s:%d) %s',
+                NullableArguments::class,
+                $method,
+                $reflection->getFileName(),
+                $reflection->getStartLine(),
+                $expected,
+            ),
+            self::refusalOf(NullableArguments::class),
+        );
     }
 
     /** @return Generator<string, array{string, string}> */
@@ -69,17 +71,17 @@ class SignatureCheckTest extends TestCase
     {
         $reflection = new ReflectionMethod(VariadicArguments::class, $method);
 
-        self::expectException(Invalid::class);
-        self::expectExceptionMessage(sprintf(
-            "%s::%s() (%s:%d) puts #[%s] on the variadic argument '\$dirs'.",
-            VariadicArguments::class,
-            $method,
-            $reflection->getFileName(),
-            $reflection->getStartLine(),
-            $attribute,
-        ));
-
-        self::check($method, VariadicArguments::class);
+        self::assertStringContainsString(
+            sprintf(
+                "%s::%s() (%s:%d) puts #[%s] on the variadic argument '\$dirs'.",
+                VariadicArguments::class,
+                $method,
+                $reflection->getFileName(),
+                $reflection->getStartLine(),
+                $attribute,
+            ),
+            self::refusalOf(VariadicArguments::class),
+        );
     }
 
     /** @return Generator<string, array{string, string}> */
@@ -93,9 +95,44 @@ class SignatureCheckTest extends TestCase
     #[Test]
     public function itAcceptsAnArgumentWhoseSignatureSaysItIsOptional(): void
     {
-        self::expectNotToPerformAssertions();
+        self::assertStringNotContainsString('::accepted()', self::refusalOf(NullableArguments::class));
+    }
 
-        self::check('accepted');
+    #[Test]
+    public function itReportsEveryErrorOfAModuleTogether(): void
+    {
+        $file = (string) (new ReflectionClass(RefusedMembers::class))->getFileName();
+        $class = RefusedMembers::class;
+        $message = self::refusalOf(RefusedMembers::class, NullableArguments::class);
+
+        self::assertStringStartsWith('the module has 14 errors.', $message);
+        foreach (
+            [
+                "10) $class::\$field ($file:12): " . MissingAttribute::fieldListOfType('field')->getMessage(),
+                "11) $class::argument() ($file:16): "
+                    . MissingAttribute::listOfType('argument', 'list')->getMessage(),
+                "12) $class::returned() ($file:19): "
+                    . MissingAttribute::returnsListOfType('returned')->getMessage(),
+                "13) $class::role() ($file:22): "
+                    . Invalid::returns('role', 'a check', 'string', 'Checks must return void')->getMessage(),
+                "14) $class::role() ($file:22) takes '?string \$tag' without a default value.",
+            ] as $expected
+        ) {
+            self::assertStringContainsString("\n\n$expected", $message);
+        }
+        self::assertStringNotContainsString("$class::accepted()", $message);
+    }
+
+    #[Test]
+    public function itReportsAnInheritedErrorOnce(): void
+    {
+        $child = new class extends InheritedRefusal {
+        };
+
+        self::assertStringStartsWith(
+            InheritedRefusal::class . '::inherited() (',
+            self::refusalOf(InheritedRefusal::class, $child::class),
+        );
     }
 
     #[Test]
@@ -115,11 +152,15 @@ class SignatureCheckTest extends TestCase
         }
     }
 
-    /** @param class-string $class */
-    private static function check(string $method, string $class = NullableArguments::class): void
+    /** @param class-string ...$classes */
+    private static function refusalOf(string ...$classes): string
     {
-        $function = DaggerFunction::fromReflection(new ReflectionMethod($class, $method));
+        try {
+            SignatureCheck::check(array_map(static fn($class) => new ReflectionClass($class), $classes));
+        } catch (Invalid $refusal) {
+            return $refusal->getMessage();
+        }
 
-        SignatureCheck::check(new DaggerObject($class, functions: [$function]));
+        self::fail('Nothing is refused.');
     }
 }

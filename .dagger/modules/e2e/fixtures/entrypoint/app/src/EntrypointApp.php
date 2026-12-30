@@ -42,6 +42,12 @@ class EntrypointApp
     }
 
     #[Attribute\DaggerFunction]
+    public function join(string $first, string $separator = '-', string ...$others): string
+    {
+        return implode($separator, [$first, ...$others]);
+    }
+
+    #[Attribute\DaggerFunction]
     public function withLevel(Level $level): EntrypointApp
     {
         $this->levels[] = $level;

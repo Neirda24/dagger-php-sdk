@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dagger\Exception\RegistrationError;
 
 use Dagger\Exception\RegistrationError;
+use ReflectionClass;
 use ReflectionParameter;
 
 final class Invalid extends \RuntimeException implements RegistrationError
@@ -57,6 +58,19 @@ final class Invalid extends \RuntimeException implements RegistrationError
             $function takes the nullable variadic argument '\$$parameter->name'.
             Its '?' allows null values, not a null list. Give it a non-nullable type,
             or take '?array \$$parameter->name = null' with #[ListOfType].
+            TEXT);
+    }
+
+    /** @param class-string $attribute */
+    public static function variadicWithAttribute(ReflectionParameter $parameter, string $attribute): self
+    {
+        $function = self::describeFunction($parameter);
+        $name = (new ReflectionClass($attribute))->getShortName();
+
+        return new self(<<<TEXT
+            $function puts #[$name] on the variadic argument '\$$parameter->name'.
+            A variadic argument is a list, and Dagger accepts #[$name] on a single value only.
+            Remove #[$name], or take '\$$parameter->name' without '...'.
             TEXT);
     }
 

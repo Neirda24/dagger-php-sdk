@@ -53,10 +53,12 @@ final readonly class Argument
             ->getAttributes(Attribute\Ignore::class)) ?: null)
             ?->newInstance();
 
+        $argumentType = self::getType($parameter);
+
         return new self(
             name: $parameter->name,
             description: $description ?? '',
-            type: self::getType($parameter),
+            type: $parameter->isVariadic() ? new ListOfType($argumentType) : $argumentType,
             default: self::getDefault($parameter),
             defaultPath: $defaultPathAttribute?->path,
             ignore: $ignoreAttribute?->ignore,
@@ -96,6 +98,10 @@ final readonly class Argument
 
     private static function getDefault(ReflectionParameter $parameter): ?Json
     {
+        if ($parameter->isVariadic()) {
+            return new Json('[]');
+        }
+
         if ($parameter->isDefaultValueAvailable()) {
             return new Json(json_encode(
                 self::toSerialisableDefault($parameter->getDefaultValue()),

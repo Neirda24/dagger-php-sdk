@@ -107,6 +107,10 @@ that may be `null`, write `#[ListOfType('string')] ?array $tags = null`.
 GraphQL query can pass `null`, which reaches the function in place of the default value: with
 `?string $tag = 'dev'`, an omitted argument is `'dev'` and an explicit `null` is `null`.
 
+A variadic argument such as `string ...$tags` is a list, empty when the caller leaves it out,
+and needs no `#[ListOfType]`. The library `v1.0.0` reads it as a single value. Generation refuses
+`#[DefaultPath]` and `#[Ignore]` on it, which the engine accepts on a single value only.
+
 | Attribute | Command | Return type | Required arguments | Engine API since |
 | --- | --- | --- | --- | --- |
 | `#[Check]` | `dagger check` | `void` | `Workspace` only | [`v0.19.7`](https://github.com/dagger/dagger/blob/v0.19.7/core/schema/module.go) |

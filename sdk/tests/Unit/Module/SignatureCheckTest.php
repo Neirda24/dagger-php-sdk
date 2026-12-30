@@ -8,6 +8,7 @@ use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Module\Description;
 use Dagger\Module\SignatureCheck;
 use Dagger\Tests\Unit\Unsupported\NullableArguments;
+use Dagger\Tests\Unit\Unsupported\VariadicArguments;
 use Dagger\ValueObject\DaggerFunction;
 use Dagger\ValueObject\DaggerObject;
 use Generator;
@@ -63,6 +64,32 @@ class SignatureCheckTest extends TestCase
         yield 'variadic of lists' => ['variadicList', "takes the nullable variadic argument '\$tag'."];
     }
 
+    #[Test, DataProvider('provideAttributesOfASingleValue')]
+    public function itRefusesAnAttributeOfASingleValueOnAVariadicArgument(string $method, string $attribute): void
+    {
+        $reflection = new ReflectionMethod(VariadicArguments::class, $method);
+
+        self::expectException(Invalid::class);
+        self::expectExceptionMessage(sprintf(
+            "%s::%s() (%s:%d) puts #[%s] on the variadic argument '\$dirs'.",
+            VariadicArguments::class,
+            $method,
+            $reflection->getFileName(),
+            $reflection->getStartLine(),
+            $attribute,
+        ));
+
+        self::check($method, VariadicArguments::class);
+    }
+
+    /** @return Generator<string, array{string, string}> */
+    public static function provideAttributesOfASingleValue(): Generator
+    {
+        yield 'default path in a constructor' => ['__construct', 'DefaultPath'];
+        yield 'default path' => ['path', 'DefaultPath'];
+        yield 'ignore' => ['ignore', 'Ignore'];
+    }
+
     #[Test]
     public function itAcceptsAnArgumentWhoseSignatureSaysItIsOptional(): void
     {
@@ -88,10 +115,11 @@ class SignatureCheckTest extends TestCase
         }
     }
 
-    private static function check(string $method): void
+    /** @param class-string $class */
+    private static function check(string $method, string $class = NullableArguments::class): void
     {
-        $function = DaggerFunction::fromReflection(new ReflectionMethod(NullableArguments::class, $method));
+        $function = DaggerFunction::fromReflection(new ReflectionMethod($class, $method));
 
-        SignatureCheck::check(new DaggerObject(NullableArguments::class, functions: [$function]));
+        SignatureCheck::check(new DaggerObject($class, functions: [$function]));
     }
 }

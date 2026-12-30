@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dagger\Module;
 
 use Dagger\Attribute\DefaultPath;
+use Dagger\Attribute\Ignore;
 use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\ValueObject\DaggerObject;
 use ReflectionMethod;
@@ -20,6 +21,7 @@ final readonly class SignatureCheck
             $method = new ReflectionMethod($object->name, $function->isConstructor() ? '__construct' : $function->name);
             foreach ($method->getParameters() as $parameter) {
                 self::checkNullable($parameter, $method);
+                self::checkVariadic($parameter);
             }
         }
     }
@@ -41,6 +43,20 @@ final readonly class SignatureCheck
         throw self::declaresDefault($parameter, $method)
             ? Invalid::ignoredDefault($parameter)
             : Invalid::nullableWithoutDefault($parameter);
+    }
+
+    /** The engine accepts these attributes on a single object only, and refuses a list when it loads the module. */
+    private static function checkVariadic(ReflectionParameter $parameter): void
+    {
+        if (!$parameter->isVariadic()) {
+            return;
+        }
+
+        foreach ([DefaultPath::class, Ignore::class] as $attribute) {
+            if ($parameter->getAttributes($attribute) !== []) {
+                throw Invalid::variadicWithAttribute($parameter, $attribute);
+            }
+        }
     }
 
     /** PHP's own reflection hides a default value written before a required parameter. */

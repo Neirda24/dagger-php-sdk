@@ -76,6 +76,7 @@ class DangEntrypointRendererTest extends TestCase
         yield 'int default' => ['.withArg("number", typeDef.withKind(TypeDefKind.INTEGER_KIND), defaultValue: ("3" :: Dagger.JSON!))'];
         yield 'bool default' => ['.withArg("on", typeDef.withKind(TypeDefKind.BOOLEAN_KIND), defaultValue: ("true" :: Dagger.JSON!))'];
         yield 'empty list default' => ['.withArg("modes", typeDef.withListOf(typeDef.withEnum("Mode")), defaultValue: ("[]" :: Dagger.JSON!))'];
+        yield 'variadic' => ['.withArg("others", typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND)), defaultValue: ("[]" :: Dagger.JSON!))'];
         yield 'nested list' => ['.withArg("rows", typeDef.withListOf(typeDef.withListOf(typeDef.withKind(TypeDefKind.STRING_KIND))))'];
         yield 'path and ignore' => ['.withArg("directory", typeDef.withObject("Directory"), defaultPath: "./src", ignore: ["vendor", "**/*.log"])'];
         yield 'nullable path' => ['.withArg("docs", typeDef.withOptional(true).withObject("Directory"), defaultPath: "./docs")'];

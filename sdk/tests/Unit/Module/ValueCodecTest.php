@@ -234,32 +234,31 @@ class ValueCodecTest extends TestCase
     }
 
     #[Test]
-    public function itGivesACopyOfTheReceiverTheReceiversBase(): void
-    {
-        $codec = $this->codec();
-        $receiver = $codec->decode(
-            ['names' => ['a', 'b'], '__daggerCollectionBase' => 'the-base'],
-            new Type(Packages::class),
-        );
-
-        $encoded = json_decode($codec->encode($receiver->without('b'), new Type(Packages::class), $receiver), true);
-
-        self::assertSame(['a'], $encoded['names']);
-        self::assertSame('the-base', $encoded['__daggerCollectionBase']);
-    }
-
-    #[Test]
     public function itGivesNoBaseToACollectionWithoutOne(): void
     {
         $codec = $this->codec();
         $receiver = $codec->decode(['names' => ['a']], new Type(Packages::class));
 
-        $encoded = json_decode($codec->encode($receiver->without('a'), new Type(Packages::class), $receiver), true);
+        $encoded = json_decode($codec->encode($receiver->without('a'), new Type(Packages::class)), true);
 
         self::assertArrayNotHasKey('__daggerCollectionBase', $encoded);
         self::assertArrayNotHasKey(
             '__daggerCollectionBase',
             json_decode($codec->encode(new Packages(['a']), new Type(Packages::class)), true),
+        );
+    }
+
+    #[Test]
+    public function itKeepsTheBaseThatAParentClassHolds(): void
+    {
+        $codec = $this->codec();
+        $class = (new class () extends Packages {
+        })::class;
+        $packages = $codec->decode(['names' => ['a'], '__daggerCollectionBase' => 'the-base'], new Type($class));
+
+        self::assertSame(
+            'the-base',
+            json_decode($codec->encode($packages->without('a')), true)['__daggerCollectionBase'] ?? null,
         );
     }
 

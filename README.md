@@ -118,7 +118,7 @@ class Image
 | PHP | Dagger | Command |
 | --- | --- | --- |
 | public method with `#[DaggerFunction]` | function | `dagger call reference --name=alpine` |
-| public property with `#[DaggerFunction]` | field, a value the caller reads | `dagger call tag` |
+| public property with `#[DaggerFunction]`, or with `#[Keys]` or `#[Delta]` in a [collection](#collections) | field, a value the caller reads | `dagger call tag` |
 | parameter of the main object's `__construct`, with `#[DaggerFunction]` on `__construct` | module argument | `dagger call --tag=3.24 reference --name=alpine` |
 
 A promoted property is a constructor argument, and also a field when it is public and has
@@ -318,8 +318,10 @@ flag. `dagger check` and `dagger list` read it for a module of the workspace's
 `dagger.toml`; with `-m`, select through a link instead, such as `dagger check
 'dag://?<module>-<item>=<key>'`.
 
-`#[Collection]` next to `#[DaggerObject]` marks the class. Its members take
-these attributes from `Dagger\Attribute`, each next to `#[DaggerFunction]`:
+`#[Collection]` next to `#[DaggerObject]` marks the class, which must use the trait
+`Dagger\Module\CollectionBase`. Its members take these attributes from
+`Dagger\Attribute`. `#[Keys]` and `#[Delta]` expose their property on their own, while
+`#[Get]` goes next to `#[DaggerFunction]`:
 
 | Attribute | Member | Default name |
 | --- | --- | --- |
@@ -327,18 +329,25 @@ these attributes from `Dagger\Attribute`, each next to `#[DaggerFunction]`:
 | `#[Get]` | a function that takes one non-null argument of the key type and returns a non-null object, the item | `get` |
 | `#[Delta]` | an optional property of type `Dagger\CollectionDelta`, which the engine fills with the keys added and removed since the collection it derives from | `delta` |
 
-A member with its default name needs no attribute. The keys and the get function
+A member with its default name needs only `#[DaggerFunction]`. The keys and the get function
 are required. Every collection has the engine's `keys`, `list`, `get` and
 `subset`, so no other function takes one of these names. Generation refuses a
 collection that the engine would refuse.
 
 A check on the item type may require the collection: the engine passes the
-collection of the items the run selects.
+collection of the items the run selects. It does so at any depth: the check may sit on
+an object that an item leads to, or on an item of a collection nested in it. Generation
+refuses a check that requires a collection which never encloses its object, because the
+engine would leave it out of `dagger check` without an error. The engine does not fill
+a collection argument that is nullable or has a default value: the check gets `null`
+or the default.
 
 ```php
 #[DaggerObject, Collection]
 final class Suites
 {
+    use CollectionBase;
+
     /** @var list<string> */
     #[DaggerFunction, ListOfType('string')]
     public array $keys = ['unit', 'functional'];
@@ -350,6 +359,15 @@ final class Suites
     public function get(string $name): Suite
     {
         return new Suite($name);
+    }
+
+    #[DaggerFunction]
+    public function without(string $name): Suites
+    {
+        $suites = clone $this;
+        $suites->keys = array_values(array_diff($this->keys, [$name]));
+
+        return $suites;
     }
 }
 
@@ -376,11 +394,17 @@ final class Suite
 A function of the main object that returns `Suites` and requires no argument
 exposes the collection, as `--<module>-suite`.
 
-The engine keeps the collection that a collection derives from in a field that
-the module does not see. The SDK gives it back for the object it decoded, and
-for an object of the same class that a function of the collection returns,
-such as a `clone` of `$this`. It cannot tell a `clone` from a `new` object of
-that class, which therefore derives from the receiver too.
+The delta compares a collection with the one it derives from, as in the other SDKs: a
+`clone` derives from the same collection as its original, and a `new` object starts from
+its own keys, with an empty delta. The delta of `without()` above names the suite it
+removes, and that of a `new Suites(...)` would not. PHP 8.4, which runs the module, cannot
+change a `readonly` property of a `clone`, so leave the keys writable to derive from it.
+`CollectionBase` holds the engine's reference to that collection in a private property,
+which is no field of the module. Generation refuses a collection without the trait.
+
+A module reads these attributes and the trait from the `dagger/dagger` library it
+installs. Version `1.0.0` lacks them, so they need the first later release that has
+them.
 
 The engine may stop showing a collection's own functions to callers
 ([dagger/dagger#15269](https://github.com/dagger/dagger/issues/15269)). Keep

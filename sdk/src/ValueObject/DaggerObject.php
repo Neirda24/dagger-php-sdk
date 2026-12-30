@@ -85,11 +85,11 @@ final readonly class DaggerObject
             ->description
             ?? '';
 
-        self::ensureCollectionMarkersAreExposed($class);
+        self::validateCollectionMarkers($class);
 
         $fieldReflections = array_filter(
             $class->getProperties(\ReflectionProperty::IS_PUBLIC),
-            fn($f) => !empty($f->getAttributes(Attribute\DaggerFunction::class)),
+            DaggerField::isExposed(...),
         );
 
         $daggerFields = array_map(
@@ -107,6 +107,11 @@ final readonly class DaggerObject
             $methodReflections,
         );
 
+        $collection = $class->getAttributes(Attribute\Collection::class) !== [];
+        if ($collection && !$class->isInterface() && !self::keepsCollectionBase($class)) {
+            throw Invalid::collectionBase($class->name);
+        }
+
         return new self(
             name: $class->name,
             description: $description,
@@ -116,7 +121,7 @@ final readonly class DaggerObject
                 ->getAttributes(Attribute\Deprecated::class)) ?: null)
                 ?->newInstance()
                 ?->reason,
-            collection: $class->getAttributes(Attribute\Collection::class) !== [],
+            collection: $collection,
         );
     }
 
@@ -190,8 +195,8 @@ final readonly class DaggerObject
         }
     }
 
-    /** A collection marker sits on the kind of member it marks, beside #[DaggerFunction]. */
-    private static function ensureCollectionMarkersAreExposed(\ReflectionClass $class): void
+    /** A collection marker sits on the kind of member it marks, and #[Get] beside #[DaggerFunction]. */
+    private static function validateCollectionMarkers(\ReflectionClass $class): void
     {
         $markers = ['Keys' => Attribute\Keys::class, 'Get' => Attribute\Get::class, 'Delta' => Attribute\Delta::class];
         $members = [
@@ -218,11 +223,23 @@ final readonly class DaggerObject
                     );
                 }
 
-                if ($member->getAttributes(Attribute\DaggerFunction::class) === []) {
+                if ($isMethod && $member->getAttributes(Attribute\DaggerFunction::class) === []) {
                     throw MissingAttribute::collectionMember($member->name, $attribute);
                 }
             }
         }
+    }
+
+    /** A parent's private property is part of the state too. */
+    private static function keepsCollectionBase(\ReflectionClass $class): bool
+    {
+        do {
+            if ($class->hasProperty('__daggerCollectionBase')) {
+                return true;
+            }
+        } while ($class = $class->getParentClass());
+
+        return false;
     }
 
     /** The members that make this object a collection, by the rules the engine checks at load. */

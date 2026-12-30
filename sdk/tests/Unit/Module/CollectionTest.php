@@ -17,17 +17,22 @@ use Dagger\CollectionDelta;
 use Dagger\Container;
 use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Exception\RegistrationError\MissingAttribute;
+use Dagger\Json;
+use Dagger\Module\CollectionBase;
+use Dagger\Module\Description;
 use Dagger\ValueObject\Argument;
 use Dagger\ValueObject\DaggerField;
 use Dagger\ValueObject\DaggerFunction;
 use Dagger\ValueObject\DaggerObject;
 use Dagger\ValueObject\ListOfType;
 use Dagger\ValueObject\Type;
+use Dagger\Workspace;
 use DaggerModule\Helper;
 use DaggerModule\Mode;
 use DaggerModule\Package;
 use DaggerModule\Packages;
 use DaggerModule\Shape;
+use DaggerModule\Tags;
 use Generator;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -41,6 +46,7 @@ use ReflectionClass;
 #[CoversClass(DaggerFunction::class)]
 #[CoversClass(Invalid::class)]
 #[CoversClass(MissingAttribute::class)]
+#[CoversClass(Description::class)]
 class CollectionTest extends TestCase
 {
     private const NAME = Packages::class;
@@ -258,7 +264,7 @@ class CollectionTest extends TestCase
             ),
             Invalid::collectionMembers(self::NAME, 'delta', ['a', 'b']),
         ];
-        foreach (['keys', 'list', 'subset'] as $operation) {
+        foreach (['keys', 'list', 'subset', 'List', 'Subset'] as $operation) {
             yield "function named $operation" => [
                 static fn() => self::collection(
                     [self::keys('names', marked: true)],
@@ -312,22 +318,73 @@ class CollectionTest extends TestCase
     }
 
     #[Test]
-    public function itRequiresAMarkedMemberToBeExposed(): void
+    public function itRequiresAMarkedGetFunctionToBeExposed(): void
     {
         $class = new #[DaggerObjectAttribute, Collection] class () {
-            #[Delta]
-            public ?CollectionDelta $delta = null;
+            #[Get]
+            public function find(string $key): Package
+            {
+                return new Package($key);
+            }
         };
 
-        self::expectExceptionObject(MissingAttribute::collectionMember('delta', Delta::class));
+        self::expectExceptionObject(MissingAttribute::collectionMember('find', Get::class));
 
         DaggerObject::fromReflection(new ReflectionClass($class));
+    }
+
+    #[Test]
+    public function itExposesMarkedPropertiesWithoutAnotherAttribute(): void
+    {
+        $class = new #[DaggerObjectAttribute, Collection] class () {
+            use CollectionBase;
+
+            /** @var list<string> */
+            #[Keys, ListOfTypeAttribute('string')]
+            public array $names = [];
+
+            #[Delta]
+            public ?CollectionDelta $changes = null;
+
+            #[DaggerFunctionAttribute]
+            public function get(string $key): Package
+            {
+                return new Package($key);
+            }
+        };
+
+        self::assertSame(
+            ['names', 'changes'],
+            array_keys(DaggerObject::fromReflection(new ReflectionClass($class))->daggerFields),
+        );
+    }
+
+    #[Test]
+    public function itRefusesACollectionWithoutTheTraitThatKeepsItsBase(): void
+    {
+        $class = new #[DaggerObjectAttribute, Collection] class () {
+        };
+
+        self::expectExceptionObject(Invalid::collectionBase($class::class));
+
+        DaggerObject::fromReflection(new ReflectionClass($class));
+    }
+
+    #[Test]
+    public function itAcceptsACollectionWhoseParentKeepsItsBase(): void
+    {
+        $class = new #[DaggerObjectAttribute, Collection] class () extends Packages {
+        };
+
+        self::assertTrue(DaggerObject::fromReflection(new ReflectionClass($class))->collection);
     }
 
     #[Test]
     public function itReadsACollectionFromItsAttributes(): void
     {
         $class = new #[DaggerObjectAttribute, Collection] class () {
+            use CollectionBase;
+
             /** @var list<string> */
             #[DaggerFunctionAttribute, ListOfTypeAttribute('string')]
             public array $keys = [];
@@ -387,5 +444,114 @@ class CollectionTest extends TestCase
             new Type(Changeset::class),
             Invalid::requires('f', 'a generator', 'a', 'Generators may only require a Workspace'),
         ];
+    }
+
+    /** @param list<DaggerFunction> $functions */
+    private static function object(string $name, array $functions = [], array $fields = []): DaggerObject
+    {
+        return new DaggerObject(name: $name, fields: $fields, functions: $functions);
+    }
+
+    private static function check(bool $optional = false): DaggerFunction
+    {
+        $default = $optional ? new Json('null') : null;
+        $packages = new Argument('packages', '', new Type(Packages::class, $optional), $default);
+
+        return new DaggerFunction('verify', null, [$packages], new Type('void'), withCheck: true);
+    }
+
+    /** @param list<Argument> $arguments */
+    private static function returning(string $class, array $arguments = [], bool $nullable = false): DaggerFunction
+    {
+        return new DaggerFunction('next', null, $arguments, new Type($class, $nullable));
+    }
+
+    /** @param list<DaggerObject> $objects */
+    #[Test, DataProvider('provideEnclosedChecks')]
+    public function itAcceptsACheckThatItsCollectionEncloses(array $objects): void
+    {
+        self::assertCount(count($objects), (new Description($objects))->objects);
+    }
+
+    /** @return Generator<string, array{list<DaggerObject>}> */
+    public static function provideEnclosedChecks(): Generator
+    {
+        $packages = self::collection([self::keys()], [self::get()]);
+        $check = [self::check()];
+
+        yield 'on an item' => [[$packages, self::object(Package::class, $check)]];
+        yield 'on the collection itself' => [[
+            self::collection([self::keys()], [self::get(), self::check()]),
+            self::object(Package::class),
+        ]];
+        yield 'on an object that a function of the item returns' => [[
+            $packages,
+            self::object(Package::class, [self::returning(Helper::class)]),
+            self::object(Helper::class, $check),
+        ]];
+        yield 'on an object that a function with a workspace returns' => [[
+            $packages,
+            self::object(Package::class, [
+                self::returning(Helper::class, [new Argument('ws', '', new Type(Workspace::class))]),
+            ]),
+            self::object(Helper::class, $check),
+        ]];
+        yield 'on an object that a field of the item holds' => [[
+            $packages,
+            self::object(Package::class, fields: [new DaggerField('helper', null, new Type(Helper::class))]),
+            self::object(Helper::class, $check),
+        ]];
+        yield 'on an item of a nested collection' => [[
+            $packages,
+            self::object(Package::class, [self::returning(Tags::class)]),
+            self::collection([self::keys()], [self::get(returns: new Type(Helper::class))], Tags::class),
+            self::object(Helper::class, $check),
+        ]];
+        yield 'that does not require it' => [[$packages, self::object(Helper::class, [self::check(optional: true)])]];
+    }
+
+    /** @param list<DaggerObject> $objects */
+    #[Test, DataProvider('provideStrayChecks')]
+    public function itRefusesACheckThatItsCollectionNeverEncloses(array $objects): void
+    {
+        self::expectExceptionObject(
+            Invalid::checkOutsideCollection(Helper::class, 'verify', 'packages', Packages::class),
+        );
+
+        new Description($objects);
+    }
+
+    /** @return Generator<string, array{list<DaggerObject>}> */
+    public static function provideStrayChecks(): Generator
+    {
+        $packages = self::collection([self::keys()], [self::get()]);
+        $helper = self::object(Helper::class, [self::check()]);
+
+        yield 'on an unrelated object' => [[$packages, self::object(Package::class), $helper]];
+        yield 'on an object that leads to the collection' => [[
+            $packages,
+            self::object(Package::class),
+            self::object(Helper::class, [self::check(), self::returning(Packages::class)]),
+        ]];
+        yield 'on an object behind a function that needs an argument' => [[
+            $packages,
+            self::object(Package::class, [
+                self::returning(Helper::class, [new Argument('name', '', new Type('string'))]),
+            ]),
+            $helper,
+        ]];
+        yield 'on an object behind a nullable function' => [[
+            $packages,
+            self::object(Package::class, [self::returning(Helper::class, nullable: true)]),
+            $helper,
+        ]];
+        yield 'on an object behind a field of the collection' => [[
+            self::collection(
+                [self::keys(), new DaggerField('helper', null, new Type(Helper::class))],
+                [self::get()],
+            ),
+            self::object(Package::class),
+            $helper,
+        ]];
     }
 }

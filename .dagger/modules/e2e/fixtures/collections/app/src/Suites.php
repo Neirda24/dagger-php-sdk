@@ -6,19 +6,20 @@ namespace DaggerModule;
 
 use Dagger\Attribute;
 use Dagger\CollectionDelta;
+use Dagger\Module\CollectionBase;
 
 #[Attribute\DaggerObject]
 #[Attribute\Collection]
 #[Attribute\Doc('Test suites by name, with members that do not keep the default names.')]
 final class Suites
 {
+    use CollectionBase;
+
     /** @var list<string> */
-    #[Attribute\DaggerFunction]
     #[Attribute\Keys]
     #[Attribute\ListOfType('string')]
     public array $names;
 
-    #[Attribute\DaggerFunction]
     #[Attribute\Delta]
     public ?CollectionDelta $changes = null;
 
@@ -44,6 +45,13 @@ final class Suites
         $suites->names = array_values(array_diff($this->names, [$name]));
 
         return $suites;
+    }
+
+    #[Attribute\DaggerFunction]
+    #[Attribute\Doc('Suites that do not derive from these, without the one with this name.')]
+    public function newWithout(string $name): Suites
+    {
+        return new Suites(array_values(array_diff($this->names, [$name])));
     }
 
     #[Attribute\DaggerFunction]

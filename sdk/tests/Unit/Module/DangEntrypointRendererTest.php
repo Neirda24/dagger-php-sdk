@@ -126,7 +126,8 @@ class DangEntrypointRendererTest extends TestCase
         $types = DangEntrypointRenderer::renderTypes(Description::fromDirectory(self::FIXTURE), $this->naming());
 
         self::assertStringNotContainsString('.withCollectionGet', $types, 'get keeps its default name');
-        self::assertSame(1, substr_count($types, '.withCollection' . "\n"));
+        self::assertSame(2, substr_count($types, '.withCollection' . "\n"));
+        self::assertStringNotContainsString('__daggerCollectionBase', $types);
     }
 
     #[Test]

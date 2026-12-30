@@ -6,19 +6,21 @@ namespace DaggerModule;
 
 use Dagger\Attribute;
 use Dagger\CollectionDelta;
+use Dagger\Module\CollectionBase;
 
 #[Attribute\DaggerObject]
 #[Attribute\Collection]
 #[Attribute\Doc('Packages by name.')]
-final class Packages
+class Packages
 {
+    use CollectionBase;
+
     /** @var list<string> */
     #[Attribute\DaggerFunction]
     #[Attribute\Keys]
     #[Attribute\ListOfType('string')]
     public array $names;
 
-    #[Attribute\DaggerFunction]
     #[Attribute\Delta]
     public ?CollectionDelta $changes = null;
 
@@ -48,5 +50,19 @@ final class Packages
     public function fresh(): Packages
     {
         return new Packages($this->names);
+    }
+
+    /** @return list<Packages> */
+    #[Attribute\DaggerFunction]
+    #[Attribute\ReturnsListOfType(Packages::class)]
+    public function copies(): array
+    {
+        return [clone $this, new Packages($this->names)];
+    }
+
+    #[Attribute\DaggerFunction]
+    public function copyOf(Packages $packages): Packages
+    {
+        return clone $packages;
     }
 }

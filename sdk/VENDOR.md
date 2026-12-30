@@ -67,8 +67,10 @@ Local changes to the vendored files:
 - `src/ValueObject/DaggerObject.php`, `src/ValueObject/DaggerField.php` and
   `src/ValueObject/DaggerFunction.php` read the collection attributes into
   `collection`, `collectionKeys`, `collectionDelta` and `collectionGet`.
-  `DaggerObject` refuses a collection that the engine refuses, and a marker on
-  the wrong member or without `#[DaggerFunction]`. `DaggerFunction` lets a check
+  `DaggerField` also takes a property marked `#[Keys]` or `#[Delta]` for a field.
+  `DaggerObject` refuses a collection that the engine refuses or that does not
+  use the trait `CollectionBase`, a marker on the wrong member, and `#[Get]`
+  without `#[DaggerFunction]`. `DaggerFunction` lets a check
   require a collection, which the engine supplies. `src/ValueObject/Type.php`
   gains `isCollection()`. `src/Exception/RegistrationError/Invalid.php` and
   `MissingAttribute.php` have one factory per mistake, and
@@ -88,15 +90,18 @@ Files this repository adds, which have no counterpart in dagger/dagger:
   with `withCachePolicy`.
 - `src/Attribute/Collection.php`, `Keys.php`, `Get.php` and `Delta.php`, which
   `src/Module/DangEntrypointRenderer.php` registers with `withCollection` and the
-  `withCollection*` member calls. `src/Module/CollectionBases.php` gives each
-  collection back the hidden base the engine sent with it.
+  `withCollection*` member calls. The trait `src/Module/CollectionBase.php` keeps, in the
+  state of a collection, the hidden base the engine sent with it.
+  `src/Module/Description.php` refuses a check that requires a collection which never
+  encloses its object. `dagger/dagger` `1.0.0` on Packagist has none of them.
 
 `.gitignore` replaces the upstream one: it ignores `vendor/`, `generated/` and `.cache/`,
 not the upstream tree's tooling files.
 
 `phpcs.xml.dist` replaces the upstream `phpcs.xml`: it also checks `tests/Unit/Module/`.
 
-`phpstan.dist.neon` differs from the upstream file: it also analyses `tests/Unit/Module/`.
+`phpstan.dist.neon` differs from the upstream file: it also analyses `tests/Unit/Module/`,
+and ignores that no constructor sets the property of the trait `CollectionBase`.
 The baseline holds the two errors that upstream records in `src/Client/`. Apart
 from `serve` and the escaping of string arguments, `src/Client/` is unchanged from
 upstream.

@@ -897,19 +897,12 @@ type E2e {
   }
 
   """
-  The collections fixture with dagger/dagger from lib/, as withLocalLibrary
-  makes the entrypoint fixture. The target release's library refuses its check
-  that requires a collection, so the fixture stays apart from the entrypoint
+  The collections fixture, generated. The target release's library lacks the
+  trait its collections use, so the fixture stays apart from the entrypoint
   fixture, which other checks generate with that library.
   """
   let generatedCollections(ws: Workspace!): Directory! {
-    let version = target.trimPrefix("v")
-    let library = phpSdk.libraries.dist(version, phpSdk.mod(ws, path: collectionsModulePath, findUp: false).clientSchema).directory("dagger")
-    let composer = collectionsModulePath + "/composer.json"
-    let repository = "{\"type\": \"path\", \"url\": \"./lib\", \"options\": {\"versions\": {\"dagger/dagger\": \"" + version + "\"}}}"
-    let local = ws
-      .withDirectory("/" + collectionsModulePath + "/lib", library)
-      .withNewFile("/" + composer, contentsOf(ws, composer).replace("\"repositories\": [", "\"repositories\": [\n    " + repository + ","))
+    let local = withLocalLibrary(ws, path: collectionsModulePath)
     generatedEntrypoint(local, path: collectionsModulePath, name: collectionsName).directory("/" + collectionsModulePath)
   }
 
@@ -932,16 +925,16 @@ type E2e {
   }
 
   """
-  The fixture module with dagger/dagger built from sdk/ into lib/, in place of
+  The fixture module at path with dagger/dagger built from sdk/ into lib/, in place of
   the target release's on Packagist, which lacks what the library gained since.
   """
-  let withLocalLibrary(ws: Workspace!): Workspace! {
+  let withLocalLibrary(ws: Workspace!, path: String! = entrypointModulePath): Workspace! {
     let version = target.trimPrefix("v")
-    let library = phpSdk.libraries.dist(version, phpSdk.mod(ws, path: entrypointModulePath, findUp: false).clientSchema).directory("dagger")
-    let composer = entrypointModulePath + "/composer.json"
+    let library = phpSdk.libraries.dist(version, phpSdk.mod(ws, path: path, findUp: false).clientSchema).directory("dagger")
+    let composer = path + "/composer.json"
     let repository = "{\"type\": \"path\", \"url\": \"./lib\", \"options\": {\"versions\": {\"dagger/dagger\": \"" + version + "\"}}}"
     ws
-      .withDirectory("/" + entrypointModulePath + "/lib", library)
+      .withDirectory("/" + path + "/lib", library)
       .withNewFile("/" + composer, contentsOf(ws, composer).replace("\"repositories\": [", "\"repositories\": [\n    " + repository + ","))
   }
 
@@ -1270,9 +1263,11 @@ type E2e {
     assert(names.trimSpace == "a\nb", "the keys should be the suites' names: " + names)
     let levels = call(local, ["call", "grades", "keys"])
     assert(levels.trimSpace == "LOW\nHIGH", "enum keys should be enum values: " + levels)
-    # A copy of the receiver keeps the collection it derives from, so the engine reports b as removed.
+    # A copy keeps the collection it derives from, so the engine reports b as removed.
     let removed = call(local, ["call", "suites", "without", "--name", "b", "removed"])
     assert(removed.trimSpace == "b", "a copy of a collection should derive from the receiver: " + removed)
+    let unrelated = call(local, ["call", "suites", "new-without", "--name", "b", "removed"])
+    assert(unrelated.trimSpace == "", "a new collection should derive from none: " + unrelated)
     null
   }
 

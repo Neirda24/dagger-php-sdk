@@ -82,6 +82,33 @@ final class Invalid extends \RuntimeException implements RegistrationError
             minutes and seconds, such as 30s, 1h30m or 24h.
             TEXT);
     }
+
+    public static function checkOutsideCollection(
+        string $className,
+        string $methodName,
+        string $argName,
+        string $collection,
+    ): self {
+        return new self(<<<TEXT
+            '$methodName' of $className is labeled as a check, but requires '$argName',
+            a $collection, which never encloses $className.
+            The engine would leave the check out of dagger check without an error.
+            It passes a check the collection whose items lead to its object, at any depth, through
+            fields and functions that are not nullable and that need no argument.
+            TEXT);
+    }
+
+    public static function collectionBase(string $className): self
+    {
+        $trait = \Dagger\Module\CollectionBase::class;
+
+        return new self(<<<TEXT
+            $className is marked #[Collection], but does not use the trait $trait.
+            Without it, a copy of the collection would lose the one it derives from, and with it its delta.
+            Add 'use \\$trait;' to the class.
+            TEXT);
+    }
+
     public static function collectionMember(string $className, string $memberName, string $marker): self
     {
         return new self(<<<TEXT

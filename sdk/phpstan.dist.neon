@@ -5,5 +5,8 @@ parameters:
         - src
         # The rest of tests/ is vendored from dagger/dagger.
         - tests/Unit/Module
+    ignoreErrors:
+        # Only decoding a collection sets it.
+        - message: '#uninitialized readonly property \$__daggerCollectionBase#'
 includes:
     - phpstan-baseline.neon

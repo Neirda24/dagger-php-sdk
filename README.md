@@ -124,7 +124,8 @@ class Image
 A promoted property is a constructor argument, and also a field when it is public and has
 `#[DaggerFunction]`: `$tag` is both, `$registry` only an argument.
 
-An argument is optional when it has a default value, a nullable type or `#[DefaultPath]`.
+An argument is optional when it has a default value, a nullable type, `#[DefaultPath]` or
+[`#[DefaultAddress]`](#default-addresses).
 Unlike in PHP, `?string $digest` is optional even without `= null`: the SDK passes `null`.
 
 ## Function roles
@@ -248,6 +249,29 @@ namespaced file names a class that does not exist, and generation ignores it.
 A module reads `#[Deprecated]` from the first `dagger/dagger` release that publishes the
 library with it. With an earlier library, or on the built-in PHP runtime, generation
 ignores the attribute without an error.
+
+## Default addresses
+
+`#[DefaultAddress]` gives a `Container` argument the image address the engine loads
+it from when the caller omits it:
+
+```php
+#[DaggerFunction]
+public function build(
+    #[DefaultAddress('alpine:3.20')]
+    Container $base,
+): Container {
+    return $base->withExec(['apk', 'add', 'git']);
+}
+```
+
+Generation refuses a blank address, `#[DefaultAddress]` on an argument that is not a
+`Container`, and `#[DefaultAddress]` beside `#[DefaultPath]`: an argument has one
+default. A nullable `Container` that defaults to `null` may have a default address.
+
+A module reads `#[DefaultAddress]` from the first `dagger/dagger` release that publishes
+the library with it. With an earlier library, or on the built-in PHP runtime, generation
+ignores the attribute without an error, and a non-nullable argument stays required.
 
 ## Generate SDK files
 

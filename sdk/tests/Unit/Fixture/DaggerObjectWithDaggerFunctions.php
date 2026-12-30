@@ -7,6 +7,7 @@ namespace Dagger\Tests\Unit\Fixture;
 use Dagger\Attribute\Check;
 use Dagger\Attribute\DaggerFunction;
 use Dagger\Attribute\DaggerObject;
+use Dagger\Attribute\DefaultAddress;
 use Dagger\Attribute\DefaultPath;
 use Dagger\Attribute\Doc;
 use Dagger\Attribute\Ignore;
@@ -109,6 +110,13 @@ final class DaggerObjectWithDaggerFunctions
     ): void {
     }
 
+
+    #[DaggerFunction]
+    public function containerWithDefaultAddress(
+        #[DefaultAddress('alpine:3.20')]
+        Container $value
+    ): void {
+    }
 
     #[DaggerFunction]
     public function directoryWithIgnore(
@@ -330,6 +338,19 @@ final class DaggerObjectWithDaggerFunctions
                             new ValueObject\Type(File::class, false),
                             null,
                             './test',
+                        ),
+                    ],
+                    new ValueObject\Type('void'),
+                ),
+                new ValueObject\DaggerFunction(
+                    'containerWithDefaultAddress',
+                    null,
+                    [
+                        new ValueObject\Argument(
+                            'value',
+                            '',
+                            new ValueObject\Type(Container::class, false),
+                            defaultAddress: 'alpine:3.20',
                         ),
                     ],
                     new ValueObject\Type('void'),

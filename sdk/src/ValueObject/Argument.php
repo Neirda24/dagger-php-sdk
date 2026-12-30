@@ -6,6 +6,7 @@ namespace Dagger\ValueObject;
 
 use Dagger\Attribute;
 use Dagger\Client\IdAble;
+use Dagger\Container;
 use Dagger\Exception\RegistrationError\Invalid;
 use Dagger\Exception\RegistrationError\MissingAttribute;
 use Dagger\Exception\UnsupportedType;
@@ -24,6 +25,7 @@ final readonly class Argument
         public ?string $defaultPath = null,
         public ?array $ignore = null,
         public ?string $deprecated = null,
+        public ?string $defaultAddress = null,
     ) {
         if (!$type->nullable && $this->default == new Json('null')) {
             throw new RuntimeException(sprintf(
@@ -55,6 +57,17 @@ final readonly class Argument
             ->getAttributes(Attribute\Ignore::class)) ?: null)
             ?->newInstance();
 
+        $defaultAddressAttribute = (current($parameter
+            ->getAttributes(Attribute\DefaultAddress::class)) ?: null)
+            ?->newInstance();
+        if ($defaultAddressAttribute !== null) {
+            self::validateDefaultAddress(
+                $parameter,
+                $defaultAddressAttribute->address,
+                $defaultPathAttribute !== null,
+            );
+        }
+
         $deprecated = (current($parameter
             ->getAttributes(Attribute\Deprecated::class)) ?: null)
             ?->newInstance()
@@ -68,6 +81,7 @@ final readonly class Argument
             defaultPath: $defaultPathAttribute?->path,
             ignore: $ignoreAttribute?->ignore,
             deprecated: $deprecated,
+            defaultAddress: $defaultAddressAttribute?->address,
         );
 
         if ($deprecated !== null && $argument->isRequired()) {
@@ -83,7 +97,27 @@ final readonly class Argument
     public function isRequired(): bool
     {
         return $this->default === null
-            && $this->defaultPath === null;
+            && $this->defaultPath === null
+            && $this->defaultAddress === null;
+    }
+
+    /** The engine refuses the last two as well, but only when it loads the module. */
+    private static function validateDefaultAddress(
+        ReflectionParameter $parameter,
+        string $address,
+        bool $hasDefaultPath,
+    ): void {
+        $method = $parameter->getDeclaringFunction()->getName();
+        if (trim($address) === '') {
+            throw Invalid::blankDefaultAddress($method, $parameter->name);
+        }
+        $type = $parameter->getType();
+        if (!$type instanceof ReflectionNamedType || $type->getName() !== Container::class) {
+            throw Invalid::defaultAddressType($method, $parameter->name, (string) $type);
+        }
+        if ($hasDefaultPath) {
+            throw Invalid::defaultAddressAndPath($method, $parameter->name);
+        }
     }
 
     private static function getType(ReflectionParameter $parameter): ListOfType | Type

@@ -111,6 +111,22 @@ class ArgumentTest extends TestCase
             Invalid::deprecatesRequired('__construct', 'value'),
         ];
 
+        yield 'empty default address' => [
+            (new ReflectionClass(new #[DaggerObject] class () {
+                #[DaggerFunction]
+                public function func(#[DefaultAddress('')] Container $base): void {}
+            }))->getMethod('func')->getParameters()[0],
+            Invalid::blankDefaultAddress('func', 'base'),
+        ];
+
+        yield 'blank default address' => [
+            (new ReflectionClass(new #[DaggerObject] class () {
+                #[DaggerFunction]
+                public function func(#[DefaultAddress(' ')] Container $base): void {}
+            }))->getMethod('func')->getParameters()[0],
+            Invalid::blankDefaultAddress('func', 'base'),
+        ];
+
         yield 'default address on a string' => [
             (new ReflectionClass(new #[DaggerObject] class () {
                 #[DaggerFunction]

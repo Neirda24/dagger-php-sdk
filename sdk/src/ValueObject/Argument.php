@@ -61,7 +61,11 @@ final readonly class Argument
             ->getAttributes(Attribute\DefaultAddress::class)) ?: null)
             ?->newInstance();
         if ($defaultAddressAttribute !== null) {
-            self::validateDefaultAddress($parameter, $defaultPathAttribute !== null);
+            self::validateDefaultAddress(
+                $parameter,
+                $defaultAddressAttribute->address,
+                $defaultPathAttribute !== null,
+            );
         }
 
         $deprecated = (current($parameter
@@ -97,10 +101,16 @@ final readonly class Argument
             && $this->defaultAddress === null;
     }
 
-    /** The engine refuses these too, but only when it loads the module. */
-    private static function validateDefaultAddress(ReflectionParameter $parameter, bool $hasDefaultPath): void
-    {
+    /** The engine refuses the last two as well, but only when it loads the module. */
+    private static function validateDefaultAddress(
+        ReflectionParameter $parameter,
+        string $address,
+        bool $hasDefaultPath,
+    ): void {
         $method = $parameter->getDeclaringFunction()->getName();
+        if (trim($address) === '') {
+            throw Invalid::blankDefaultAddress($method, $parameter->name);
+        }
         $type = $parameter->getType();
         if (!$type instanceof ReflectionNamedType || $type->getName() !== Container::class) {
             throw Invalid::defaultAddressType($method, $parameter->name, (string) $type);

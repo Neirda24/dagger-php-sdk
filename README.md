@@ -265,9 +265,13 @@ public function build(
 }
 ```
 
-Generation refuses `#[DefaultAddress]` on an argument that is not a `Container`, and
-beside `#[DefaultPath]`: an argument has one default. A nullable `Container` that
-defaults to `null` may have a default address.
+Generation refuses a blank address, `#[DefaultAddress]` on an argument that is not a
+`Container`, and `#[DefaultAddress]` beside `#[DefaultPath]`: an argument has one
+default. A nullable `Container` that defaults to `null` may have a default address.
+
+A module reads `#[DefaultAddress]` from the first `dagger/dagger` release that publishes
+the library with it. With an earlier library, or on the built-in PHP runtime, generation
+ignores the attribute without an error, and a non-nullable argument stays required.
 
 ## Generate SDK files
 

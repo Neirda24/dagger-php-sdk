@@ -24,6 +24,14 @@ final class Invalid extends \RuntimeException implements RegistrationError
             TEXT);
     }
 
+    public static function blankDefaultAddress(string $methodName, string $argName): self
+    {
+        return new self(<<<TEXT
+            '$methodName' takes '$argName' with a blank default address.
+            A default address must name an image, such as 'alpine:3.20'.
+            TEXT);
+    }
+
     public static function defaultAddressType(string $methodName, string $argName, string $type): self
     {
         return new self(<<<TEXT

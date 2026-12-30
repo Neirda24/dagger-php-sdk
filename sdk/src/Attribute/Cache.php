@@ -8,6 +8,9 @@ namespace Dagger\Attribute;
 #[\Attribute(\Attribute::TARGET_METHOD)]
 final readonly class Cache
 {
+    public const NEVER = 'never';
+    public const SESSION = 'session';
+
     public function __construct(
         public string $policy,
     ) {

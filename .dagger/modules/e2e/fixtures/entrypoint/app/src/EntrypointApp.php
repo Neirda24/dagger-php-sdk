@@ -106,7 +106,7 @@ class EntrypointApp
     }
 
     #[Attribute\DaggerFunction]
-    #[Attribute\Cache('never')]
+    #[Attribute\Cache(Attribute\Cache::NEVER)]
     public function nonce(): string
     {
         return uniqid();

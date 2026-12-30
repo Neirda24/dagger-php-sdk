@@ -184,47 +184,19 @@ final readonly class DaggerFunction
 
     private function validateCachePolicy(string $policy): void
     {
-        if ($policy === 'never' || $policy === 'session') {
+        if ($policy === Attribute\Cache::NEVER || $policy === Attribute\Cache::SESSION) {
             return;
         }
 
-        $seconds = self::durationSeconds($policy) ?? throw Invalid::cachePolicy(
-            $this->name,
-            $policy,
-            'A cache policy is never, session, or a duration such as 30s, 1h30m or 24h',
-        );
-        if ($seconds !== 0.0 && $seconds < 1) {
-            throw Invalid::cachePolicy(
-                $this->name,
-                $policy,
-                'A cache duration must be at least 1s, or 0 to never cache',
-            );
-        }
-    }
-
-    /** The seconds of a duration as Go's time.ParseDuration reads it, or null where it fails. */
-    private static function durationSeconds(string $duration): ?float
-    {
-        $units = [
-            'ns' => 1e-9, 'us' => 1e-6, 'µs' => 1e-6, 'μs' => 1e-6, 'ms' => 1e-3, 's' => 1, 'm' => 60, 'h' => 3600,
-        ];
-        $unit = implode('|', array_keys($units));
-        if (preg_match('/^[-+]?(0|((\d+\.?\d*|\.\d+)(' . $unit . '))+)$/D', $duration) !== 1) {
-            return null;
-        }
-
         $parts = [];
-        preg_match_all('/([\d.]+)(' . $unit . ')/', $duration, $parts, PREG_SET_ORDER);
-        $seconds = 0.0;
-        foreach ($parts as [, $number, $name]) {
-            $seconds += (float) $number * $units[$name];
+        if (preg_match('/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/D', $policy, $parts) !== 1) {
+            throw Invalid::cachePolicy($this->name, $policy);
         }
 
+        $seconds = (int) ($parts[1] ?? 0) * 3600 + (int) ($parts[2] ?? 0) * 60 + (int) ($parts[3] ?? 0);
         // Go counts a duration in int64 nanoseconds.
-        if ($seconds * 1e9 > PHP_INT_MAX) {
-            return null;
+        if ($seconds < 1 || $seconds > intdiv(PHP_INT_MAX, 1_000_000_000)) {
+            throw Invalid::cachePolicy($this->name, $policy);
         }
-
-        return $duration[0] === '-' ? -$seconds : $seconds;
     }
 }

@@ -74,11 +74,12 @@ final class Invalid extends \RuntimeException implements RegistrationError
             TEXT);
     }
 
-    public static function cachePolicy(string $methodName, string $policy, string $rule): self
+    public static function cachePolicy(string $methodName, string $policy): self
     {
         return new self(<<<TEXT
             '$methodName' cannot have the cache policy '$policy'.
-            $rule.
+            A cache policy is never, session, or a duration of at least 1s in whole hours,
+            minutes and seconds, such as 30s, 1h30m or 24h.
             TEXT);
     }
 }

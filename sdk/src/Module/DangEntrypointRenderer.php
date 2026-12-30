@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dagger\Module;
 
+use Dagger\Attribute\Cache;
 use Dagger\ModuleNaming;
 use Dagger\Service\NormalizesClassName;
 use Dagger\TypeDefKind;
@@ -175,8 +176,8 @@ final readonly class DangEntrypointRenderer
 
         $policy = match ($function->cachePolicy) {
             null => null,
-            'never' => 'FunctionCachePolicy.NEVER',
-            'session' => 'FunctionCachePolicy.PER_SESSION',
+            Cache::NEVER => 'FunctionCachePolicy.NEVER',
+            Cache::SESSION => 'FunctionCachePolicy.PER_SESSION',
             default => 'FunctionCachePolicy.DEFAULT, timeToLive: ' . self::quote($function->cachePolicy),
         };
         if ($policy !== null) {

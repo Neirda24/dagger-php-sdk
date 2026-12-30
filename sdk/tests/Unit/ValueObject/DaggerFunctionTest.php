@@ -206,36 +206,36 @@ class DaggerFunctionTest extends TestCase
     /** @return Generator<string, array{string}> */
     public static function provideCachePolicies(): Generator
     {
-        foreach (['never', 'session', '24h', '1h30m', '1s', '1.5s', '.5m', '1000ms', '1500000us', '0', '0s', '-0', '+1m'] as $policy) {
+        foreach (['never', 'session', '1s', '90m', '24h', '1h30m', '1h1s', '1h2m3s', '9223372036s'] as $policy) {
             yield $policy => [$policy];
         }
     }
 
     #[Test, DataProvider('provideInvalidCachePolicies')]
-    public function itRefusesACachePolicyTheEngineRefuses(string $policy, string $rule): void
+    public function itRefusesAnyOtherCachePolicy(string $policy): void
     {
-        self::expectExceptionObject(Invalid::cachePolicy('f', $policy, $rule));
+        self::expectExceptionObject(Invalid::cachePolicy('f', $policy));
 
         new DaggerFunction('f', null, [], new Type('string'), cachePolicy: $policy);
     }
 
-    /** @return Generator<string, array{string, string}> */
+    /** @return Generator<string, array{string}> */
     public static function provideInvalidCachePolicies(): Generator
     {
-        $unknown = 'A cache policy is never, session, or a duration such as 30s, 1h30m or 24h';
-        $short = 'A cache duration must be at least 1s, or 0 to never cache';
-
-        yield 'empty' => ['', $unknown];
-        yield 'unknown word' => ['always', $unknown];
-        yield 'word in another case' => ['Never', $unknown];
-        yield 'number without a unit' => ['24', $unknown];
-        yield 'unknown unit' => ['1d', $unknown];
-        yield 'space' => ['24 h', $unknown];
-        yield 'trailing newline' => ["24h\n", $unknown];
-        yield 'dot alone' => ['.s', $unknown];
-        yield 'past int64 nanoseconds' => ['2562048h', $unknown];
-        yield 'under a second' => ['999ms', $short];
-        yield 'negative' => ['-5s', $short];
+        yield 'empty' => [''];
+        yield 'unknown word' => ['always'];
+        yield 'word in another case' => ['Never'];
+        yield 'number without a unit' => ['24'];
+        yield 'unknown unit' => ['1d'];
+        yield 'unit under a second' => ['1000ms'];
+        yield 'decimal' => ['1.5h'];
+        yield 'sign' => ['-5s'];
+        yield 'space' => ['24 h'];
+        yield 'leading text' => ['in 24h'];
+        yield 'trailing newline' => ["24h\n"];
+        yield 'zero' => ['0'];
+        yield 'zero seconds' => ['0s'];
+        yield 'past int64 nanoseconds' => ['9223372037s'];
     }
 
     #[Test]
@@ -378,7 +378,7 @@ class DaggerFunctionTest extends TestCase
                 #[\Dagger\Attribute\Cache('1d')]
                 public function daily(): string {return '';}
             }))->getMethod('daily'),
-            Invalid::cachePolicy('daily', '1d', 'A cache policy is never, session, or a duration such as 30s, 1h30m or 24h'),
+            Invalid::cachePolicy('daily', '1d'),
         ];
     }
 

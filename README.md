@@ -281,20 +281,32 @@ values of the other SDKs:
 
 | Attribute | The engine |
 | --- | --- |
-| `#[Cache('never')]` | runs the function on every call |
-| `#[Cache('session')]` | runs the function once per session |
-| `#[Cache('24h')]` | keeps the result for a duration in Go's syntax, such as `30s` or `1h30m`; `'0'` is `never` |
+| `#[Cache(Cache::NEVER)]` | runs the function on every call |
+| `#[Cache(Cache::SESSION)]` | runs the function once per session |
+| `#[Cache('24h')]` | keeps the result for a duration of at least `1s`, in whole hours, minutes and seconds, such as `30s` or `1h30m` |
 
-Generation refuses any other value, and a duration under `1s`. A function of any
-role takes a policy:
+The constants stand for `'never'` and `'session'`, which work too. Generation refuses
+any other value. A function of any role takes a policy, such as a check that depends on
+an external service:
 
 ```php
-#[DaggerFunction, Check, Cache('never')]
-public function audit(): void
+#[DaggerFunction, Check, Cache(Cache::NEVER)]
+public function siteIsUp(): void
 {
-    core()->container()->from('alpine:3.24')->withExec(['date'])->sync();
+    if (file_get_contents('https://example.com') === false) {
+        throw new \RuntimeException('https://example.com does not answer.');
+    }
 }
 ```
+
+The policy covers the function's own PHP code. The operations it asks of the engine keep
+their own cache: under `Cache::NEVER`, a `withExec(['date'])` still returns its first
+result. To run one again, change its inputs, for example with
+`->withEnvVariable('NOW', uniqid())` before it.
+
+A module reads `#[Cache]` from the first `dagger/dagger` release that publishes the
+library with it. With an earlier library, or on the built-in PHP runtime, generation
+ignores the attribute without an error.
 
 ## Generate SDK files
 
@@ -352,7 +364,7 @@ so it is reported once the other reasons are fixed. Each reason comes with its f
 - `toolchains`: run `dagger module migrate`, which records them as clients.
 - a `[[clients]]` table: remove the table and add each client with `dagger module
   client add`.
-- `disableDefaultFunctionCaching = true`: remove it, and give `#[Cache('session')]`
+- `disableDefaultFunctionCaching = true`: remove it, and give `#[Cache(Cache::SESSION)]`
   to each function that must run again in every session. The generated entrypoint
   caches every function by default; see [Cache policy](#cache-policy).
 - an `engineVersion` later than `v1.0.0`: set it to `v1.0.0` or

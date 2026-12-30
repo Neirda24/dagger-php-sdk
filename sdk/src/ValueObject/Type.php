@@ -55,6 +55,12 @@ final readonly class Type
             && (new ReflectionClass($this->name))->getAttributes(Attribute\DaggerObject::class) !== [];
     }
 
+    public function isCollection(): bool
+    {
+        return class_exists($this->name)
+            && (new ReflectionClass($this->name))->getAttributes(Attribute\Collection::class) !== [];
+    }
+
     private function getTypeDefKind(string $nameOfType): TypeDefKind
     {
         switch ($nameOfType) {

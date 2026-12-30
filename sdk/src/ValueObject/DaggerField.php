@@ -19,12 +19,22 @@ final readonly class DaggerField
         public ?string $description,
         public ListOfType|Type $type,
         public ?string $deprecated = null,
+        public bool $collectionKeys = false,
+        public bool $collectionDelta = false,
     ) {
+    }
+
+    /** A keys or delta marker exposes its property as #[DaggerFunction] does. */
+    public static function isExposed(ReflectionProperty $field): bool
+    {
+        return $field->getAttributes(Attribute\DaggerFunction::class) !== []
+            || $field->getAttributes(Attribute\Keys::class) !== []
+            || $field->getAttributes(Attribute\Delta::class) !== [];
     }
 
     /**
      * @throws RuntimeException
-     * - if not decorated by the DaggerFunction Attribute
+     * - if not decorated by the DaggerFunction, Keys or Delta Attribute
      * - if missing a type hint
      *
      * @throws UnsupportedType
@@ -32,7 +42,7 @@ final readonly class DaggerField
      */
     public static function fromReflection(ReflectionProperty $field): self
     {
-        if ($field->getAttributes(Attribute\DaggerFunction::class) === []) {
+        if (!self::isExposed($field)) {
             throw new RuntimeException(sprintf(
                 'Field "%s" is not considered a dagger field without the %s attribute',
                 $field->getName(),
@@ -52,7 +62,14 @@ final readonly class DaggerField
 
         $type = self::getType($field);
 
-        return new self($field->name, $description, $type, $deprecated);
+        return new self(
+            $field->name,
+            $description,
+            $type,
+            $deprecated,
+            collectionKeys: $field->getAttributes(Attribute\Keys::class) !== [],
+            collectionDelta: $field->getAttributes(Attribute\Delta::class) !== [],
+        );
     }
 
     private static function getType(ReflectionProperty $field): ListOfType|Type

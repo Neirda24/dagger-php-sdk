@@ -112,6 +112,66 @@ class CallDispatcherTest extends TestCase
         );
     }
 
+    /** @param list<?string> $expected */
+    #[Test, DataProvider('provideCollectionCalls')]
+    public function itKeepsTheBaseOfACopiedCollection(
+        array $expected,
+        string $collection,
+        string $function,
+        string $arguments = '{}',
+    ): void {
+        $keys = $collection === 'Tags' ? 'keys' : 'names';
+        $result = json_decode(
+            $this->dispatcher()->call(
+                $collection,
+                '{"' . $keys . '":["a","b"],"__daggerCollectionBase":"the-base"}',
+                $function,
+                $arguments,
+            ),
+            true,
+        );
+
+        self::assertSame($expected, array_map(
+            static fn(array $object) => $object['__daggerCollectionBase'] ?? null,
+            array_is_list($result) ? $result : [$result],
+        ));
+    }
+
+    /** @return Generator<string, array{0: list<?string>, 1: string, 2: string, 3?: string}> */
+    public static function provideCollectionCalls(): Generator
+    {
+        yield 'a clone keeps the base of the receiver' => [['the-base'], 'Packages', 'without', '{"name":"b"}'];
+        yield 'a new collection has none' => [[null], 'Packages', 'fresh'];
+        yield 'an item has none' => [[null], 'Packages', 'get', '{"name":"b"}'];
+        yield 'a clone in a list keeps it, a new collection beside it has none' => [
+            ['the-base', null],
+            'Packages',
+            'copies',
+        ];
+        yield 'a clone of an argument keeps the base of the argument' => [
+            ['another-base'],
+            'Packages',
+            'copyOf',
+            '{"packages":{"names":["c"],"changes":null,"__daggerCollectionBase":"another-base"}}',
+        ];
+        yield 'a clone of a readonly collection keeps it' => [['the-base'], 'Tags', 'copy'];
+        yield 'a new readonly collection has none' => [[null], 'Tags', 'fresh'];
+    }
+
+    #[Test]
+    public function itPassesAnEnclosingCollectionToACheck(): void
+    {
+        self::assertSame(
+            'null',
+            $this->dispatcher()->call(
+                'Package',
+                '{"name":"a"}',
+                'verify',
+                '{"packages":{"names":["a"],"changes":null,"__daggerCollectionBase":"the-base"}}',
+            ),
+        );
+    }
+
     #[Test]
     public function itLoadsIdArguments(): void
     {

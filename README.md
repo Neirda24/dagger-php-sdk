@@ -118,7 +118,7 @@ class Image
 | PHP | Dagger | Command |
 | --- | --- | --- |
 | public method with `#[DaggerFunction]` | function | `dagger call reference --name=alpine` |
-| public property with `#[DaggerFunction]` | field, a value the caller reads | `dagger call tag` |
+| public property with `#[DaggerFunction]`, or with `#[Keys]` or `#[Delta]` in a [collection](#collections) | field, a value the caller reads | `dagger call tag` |
 | parameter of the main object's `__construct`, with `#[DaggerFunction]` on `__construct` | module argument | `dagger call --tag=3.24 reference --name=alpine` |
 
 A promoted property is a constructor argument, and also a field when it is public and has
@@ -136,7 +136,7 @@ SDK rejects a role function that does not match its row in the table.
 
 | Attribute | Command | Return type | Required arguments | Engine API since |
 | --- | --- | --- | --- | --- |
-| `#[Check]` | `dagger check` | `void` | `Workspace` only | [`v0.19.7`](https://github.com/dagger/dagger/blob/v0.19.7/core/schema/module.go) |
+| `#[Check]` | `dagger check` | `void` | `Workspace`, or a [collection](#collections) | [`v0.19.7`](https://github.com/dagger/dagger/blob/v0.19.7/core/schema/module.go) |
 | `#[Generate]` | `dagger generate` | non-null `Changeset` | `Workspace` only | [`v0.19.11`](https://github.com/dagger/dagger/blob/v0.19.11/core/schema/module.go) |
 | `#[Up]` | `dagger start`, alias `dagger up` | non-null `Service` | `Workspace` only | [`v0.20.4`](https://github.com/dagger/dagger/blob/v0.20.4/core/schema/module.go) |
 | `#[Agent]` | `dagger agent` | non-null `LLM` | exactly one required `LLM`; any other required argument is `Workspace` or `Agent` | [`v1.0.0-beta.10`](https://github.com/dagger/dagger/blob/v1.0.0-beta.10/core/schema/module.go) |
@@ -307,6 +307,108 @@ result. To run one again, change its inputs, for example with
 A module reads `#[Cache]` from the first `dagger/dagger` release that publishes the
 library with it. With an earlier library, or on the built-in PHP runtime, generation
 ignores the attribute without an error.
+
+## Collections
+
+A collection is an object that holds items, each under a unique key. The CLI
+turns it into a filter named after the item type: `dagger check -l -a` lists
+the checks of each item, and `dagger check --<module>-<item>=<key>` runs the
+checks of the items it selects. `dagger call` and `dagger list` take the same
+flag. `dagger check` and `dagger list` read it for a module of the workspace's
+`dagger.toml`; with `-m`, select through a link instead, such as `dagger check
+'dag://?<module>-<item>=<key>'`.
+
+`#[Collection]` next to `#[DaggerObject]` marks the class, which must use the trait
+`Dagger\Module\CollectionBase`. Its members take these attributes from
+`Dagger\Attribute`. `#[Keys]` and `#[Delta]` expose their property on their own, while
+`#[Get]` goes next to `#[DaggerFunction]`:
+
+| Attribute | Member | Default name |
+| --- | --- | --- |
+| `#[Keys]` | a property: a non-null array of non-null strings, ints, floats, bools, scalars or enum cases, with `#[ListOfType]` | `keys` |
+| `#[Get]` | a function that takes one non-null argument of the key type and returns a non-null object, the item | `get` |
+| `#[Delta]` | an optional property of type `Dagger\CollectionDelta`, which the engine fills with the keys added and removed since the collection it derives from | `delta` |
+
+A member with its default name needs only `#[DaggerFunction]`. The keys and the get function
+are required. Every collection has the engine's `keys`, `list`, `get` and
+`subset`, so no other function takes one of these names. Generation refuses a
+collection that the engine would refuse.
+
+A check on the item type may require the collection: the engine passes the
+collection of the items the run selects. It does so at any depth: the check may sit on
+an object that an item leads to, or on an item of a collection nested in it. Generation
+refuses a check that requires a collection which never encloses its object, because the
+engine would leave it out of `dagger check` without an error. The engine does not fill
+a collection argument that is nullable or has a default value: the check gets `null`
+or the default.
+
+```php
+#[DaggerObject, Collection]
+final class Suites
+{
+    use CollectionBase;
+
+    /** @var list<string> */
+    #[DaggerFunction, ListOfType('string')]
+    public array $keys = ['unit', 'functional'];
+
+    #[DaggerFunction]
+    public ?CollectionDelta $delta = null;
+
+    #[DaggerFunction]
+    public function get(string $name): Suite
+    {
+        return new Suite($name);
+    }
+
+    #[DaggerFunction]
+    public function without(string $name): Suites
+    {
+        $suites = clone $this;
+        $suites->keys = array_values(array_diff($this->keys, [$name]));
+
+        return $suites;
+    }
+}
+
+#[DaggerObject]
+final class Suite
+{
+    #[DaggerFunction]
+    public string $name;
+
+    public function __construct(string $name)
+    {
+        $this->name = $name;
+    }
+
+    #[DaggerFunction, Check]
+    public function test(Suites $suites): void
+    {
+        // $suites->keys holds the selected suites, $suites->delta?->removedKeys() the others.
+        core()->container()->from('php:8.4-cli')->withExec(['echo', $this->name])->sync();
+    }
+}
+```
+
+A function of the main object that returns `Suites` and requires no argument
+exposes the collection, as `--<module>-suite`.
+
+The delta compares a collection with the one it derives from, as in the other SDKs: a
+`clone` derives from the same collection as its original, and a `new` object starts from
+its own keys, with an empty delta. The delta of `without()` above names the suite it
+removes, and that of a `new Suites(...)` would not. PHP 8.4, which runs the module, cannot
+change a `readonly` property of a `clone`, so leave the keys writable to derive from it.
+`CollectionBase` holds the engine's reference to that collection in a private property,
+which is no field of the module. Generation refuses a collection without the trait.
+
+A module reads these attributes and the trait from the `dagger/dagger` library it
+installs. Version `1.0.0` lacks them, so they need the first later release that has
+them.
+
+The engine may stop showing a collection's own functions to callers
+([dagger/dagger#15269](https://github.com/dagger/dagger/issues/15269)). Keep
+logic on the items and in their checks, which that change keeps.
 
 ## Generate SDK files
 

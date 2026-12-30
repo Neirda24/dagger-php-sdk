@@ -31,6 +31,7 @@ final readonly class DaggerFunction
         public bool $withUp = false,
         public bool $withAgent = false,
         public ?string $deprecated = null,
+        public ?string $cachePolicy = null,
     ) {
         if ($this->withCheck) {
             $this->validateRole('a check', 'Checks', 'void', 'void');
@@ -43,6 +44,9 @@ final readonly class DaggerFunction
         }
         if ($this->withAgent) {
             $this->validateAgent();
+        }
+        if ($this->cachePolicy !== null) {
+            $this->validateCachePolicy($this->cachePolicy);
         }
     }
 
@@ -93,6 +97,7 @@ final readonly class DaggerFunction
                 ->getAttributes(Attribute\Deprecated::class)) ?: null)
                 ?->newInstance()
                 ?->reason,
+            cachePolicy: (current($method->getAttributes(Attribute\Cache::class)) ?: null)?->newInstance()->policy,
         );
     }
 
@@ -174,6 +179,24 @@ final readonly class DaggerFunction
 
         if ($bases !== 1 || $llms !== 1) {
             throw Invalid::agentTakesOneBase($this->name);
+        }
+    }
+
+    private function validateCachePolicy(string $policy): void
+    {
+        if ($policy === Attribute\Cache::NEVER || $policy === Attribute\Cache::SESSION) {
+            return;
+        }
+
+        $parts = [];
+        if (preg_match('/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/D', $policy, $parts) !== 1) {
+            throw Invalid::cachePolicy($this->name, $policy);
+        }
+
+        $seconds = (int) ($parts[1] ?? 0) * 3600 + (int) ($parts[2] ?? 0) * 60 + (int) ($parts[3] ?? 0);
+        // Go counts a duration in int64 nanoseconds.
+        if ($seconds < 1 || $seconds > intdiv(PHP_INT_MAX, 1_000_000_000)) {
+            throw Invalid::cachePolicy($this->name, $policy);
         }
     }
 }

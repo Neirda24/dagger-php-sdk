@@ -273,6 +273,41 @@ A module reads `#[DefaultAddress]` from the first `dagger/dagger` release that p
 the library with it. With an earlier library, or on the built-in PHP runtime, generation
 ignores the attribute without an error, and a non-nullable argument stays required.
 
+## Cache policy
+
+The engine caches a function's result by default and keeps it until it prunes
+its cache. `#[Cache]` next to `#[DaggerFunction]` sets another policy, with the
+values of the other SDKs:
+
+| Attribute | The engine |
+| --- | --- |
+| `#[Cache(Cache::NEVER)]` | runs the function on every call |
+| `#[Cache(Cache::SESSION)]` | runs the function once per session |
+| `#[Cache('24h')]` | keeps the result for a duration of at least `1s`, in whole hours, minutes and seconds, such as `30s` or `1h30m` |
+
+The constants stand for `'never'` and `'session'`, which work too. Generation refuses
+any other value. A function of any role takes a policy, such as a check that depends on
+an external service:
+
+```php
+#[DaggerFunction, Check, Cache(Cache::NEVER)]
+public function siteIsUp(): void
+{
+    if (file_get_contents('https://example.com') === false) {
+        throw new \RuntimeException('https://example.com does not answer.');
+    }
+}
+```
+
+The policy covers the function's own PHP code. The operations it asks of the engine keep
+their own cache: under `Cache::NEVER`, a `withExec(['date'])` still returns its first
+result. To run one again, change its inputs, for example with
+`->withEnvVariable('NOW', uniqid())` before it.
+
+A module reads `#[Cache]` from the first `dagger/dagger` release that publishes the
+library with it. With an earlier library, or on the built-in PHP runtime, generation
+ignores the attribute without an error.
+
 ## Generate SDK files
 
 For every recorded PHP module scope:
@@ -329,8 +364,9 @@ so it is reported once the other reasons are fixed. Each reason comes with its f
 - `toolchains`: run `dagger module migrate`, which records them as clients.
 - a `[[clients]]` table: remove the table and add each client with `dagger module
   client add`.
-- `disableDefaultFunctionCaching = true`: remove it. The generated entrypoint
-  caches every function by default, and no PHP attribute sets a cache policy.
+- `disableDefaultFunctionCaching = true`: remove it, and give `#[Cache(Cache::SESSION)]`
+  to each function that must run again in every session. The generated entrypoint
+  caches every function by default; see [Cache policy](#cache-policy).
 - an `engineVersion` later than `v1.0.0`: set it to `v1.0.0` or
   lower.
 - a `source` other than the module directory: move the module; see

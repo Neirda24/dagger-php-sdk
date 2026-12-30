@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dagger\Module;
 
+use Dagger\Attribute\Cache;
 use Dagger\ModuleNaming;
 use Dagger\Service\NormalizesClassName;
 use Dagger\TypeDefKind;
@@ -171,6 +172,16 @@ final readonly class DangEntrypointRenderer
 
         if ($function->deprecated !== null) {
             $lines[] = '  .withDeprecated(reason: ' . self::quote($function->deprecated) . ')';
+        }
+
+        $policy = match ($function->cachePolicy) {
+            null => null,
+            Cache::NEVER => 'FunctionCachePolicy.NEVER',
+            Cache::SESSION => 'FunctionCachePolicy.PER_SESSION',
+            default => 'FunctionCachePolicy.DEFAULT, timeToLive: ' . self::quote($function->cachePolicy),
+        };
+        if ($policy !== null) {
+            $lines[] = "  .withCachePolicy($policy)";
         }
 
         // Each role's property is named after the Dang call that registers it.

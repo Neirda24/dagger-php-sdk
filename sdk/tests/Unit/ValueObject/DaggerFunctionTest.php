@@ -186,6 +186,59 @@ class DaggerFunctionTest extends TestCase
     }
 
     #[Test]
+    public function itReadsTheCachePolicy(): void
+    {
+        $method = (new ReflectionClass(new #[DaggerObject] class () {
+            #[\Dagger\Attribute\DaggerFunction]
+            #[\Dagger\Attribute\Cache('never')]
+            public function now(): string {return '';}
+        }))->getMethod('now');
+
+        self::assertSame('never', DaggerFunction::fromReflection($method)->cachePolicy);
+    }
+
+    #[Test, DataProvider('provideCachePolicies')]
+    public function itAcceptsACachePolicyTheEngineTakes(string $policy): void
+    {
+        self::assertSame($policy, (new DaggerFunction('f', null, [], new Type('string'), cachePolicy: $policy))->cachePolicy);
+    }
+
+    /** @return Generator<string, array{string}> */
+    public static function provideCachePolicies(): Generator
+    {
+        foreach (['never', 'session', '1s', '90m', '24h', '1h30m', '1h1s', '1h2m3s', '9223372036s'] as $policy) {
+            yield $policy => [$policy];
+        }
+    }
+
+    #[Test, DataProvider('provideInvalidCachePolicies')]
+    public function itRefusesAnyOtherCachePolicy(string $policy): void
+    {
+        self::expectExceptionObject(Invalid::cachePolicy('f', $policy));
+
+        new DaggerFunction('f', null, [], new Type('string'), cachePolicy: $policy);
+    }
+
+    /** @return Generator<string, array{string}> */
+    public static function provideInvalidCachePolicies(): Generator
+    {
+        yield 'empty' => [''];
+        yield 'unknown word' => ['always'];
+        yield 'word in another case' => ['Never'];
+        yield 'number without a unit' => ['24'];
+        yield 'unknown unit' => ['1d'];
+        yield 'unit under a second' => ['1000ms'];
+        yield 'decimal' => ['1.5h'];
+        yield 'sign' => ['-5s'];
+        yield 'space' => ['24 h'];
+        yield 'leading text' => ['in 24h'];
+        yield 'trailing newline' => ["24h\n"];
+        yield 'zero' => ['0'];
+        yield 'zero seconds' => ['0s'];
+        yield 'past int64 nanoseconds' => ['9223372037s'];
+    }
+
+    #[Test]
     #[DataProvider('provideNamesThatMayBeConstructors')]
     public function itMayBeAConstructor(
         bool $expected,
@@ -317,6 +370,15 @@ class DaggerFunctionTest extends TestCase
                 public function assist(LLM $base): array {return [];}
             }))->getMethod('assist'),
             Invalid::returns('assist', 'an agent', 'array', 'Agents must return a non-null LLM'),
+        ];
+
+        yield 'cache policy the engine refuses' => [
+            (new ReflectionClass(new #[DaggerObject] class () {
+                #[\Dagger\Attribute\DaggerFunction]
+                #[\Dagger\Attribute\Cache('1d')]
+                public function daily(): string {return '';}
+            }))->getMethod('daily'),
+            Invalid::cachePolicy('daily', '1d'),
         ];
     }
 

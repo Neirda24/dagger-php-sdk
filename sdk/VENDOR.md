@@ -59,6 +59,11 @@ Local changes to the vendored files:
   `src/Exception/RegistrationError/Invalid.php`.
   `tests/Unit/ValueObject/ArgumentTest.php` and
   `tests/Unit/Fixture/DaggerObjectWithDaggerFunctions.php` cover it.
+- `src/ValueObject/DaggerFunction.php` reads `#[Cache]` into `cachePolicy` and
+  refuses any other than `never`, `session` or a duration of at least `1s` in whole
+  hours, minutes and seconds, a subset of what Go's `time.ParseDuration` reads.
+  `src/Exception/RegistrationError/Invalid.php` reports it with `cachePolicy()`, and
+  `tests/Unit/ValueObject/DaggerFunctionTest.php` tests both.
 - `src/Command/EntrypointCommand.php`, which no console registers, and its only
   helpers `src/Service/FindsSrcDirectory.php` and `src/Service/DecodesValue.php`
   are removed with their tests: `bin/dagger-module` runs modules.
@@ -70,6 +75,8 @@ Files this repository adds, which have no counterpart in dagger/dagger:
 - `src/Attribute/Deprecated.php`, with its fixtures
   `tests/Unit/Unsupported/DeprecatedEnum.php` and
   `tests/Unit/Unsupported/DeprecatedInterface.php`.
+- `src/Attribute/Cache.php`, which `src/Module/DangEntrypointRenderer.php` registers
+  with `withCachePolicy`.
 
 `.gitignore` replaces the upstream one: it ignores `vendor/`, `generated/` and `.cache/`,
 not the upstream tree's tooling files.
